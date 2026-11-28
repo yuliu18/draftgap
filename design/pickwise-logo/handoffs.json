@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "04-nombre-como-logo.html",
+  "handoffs": {
+    "04-nombre-como-logo.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-28T23:31:41.175Z",
+      "startedAt": "2026-11-28T23:31:46.482Z",
+      "implementedAt": "2026-11-28T23:39:27.678Z",
+      "feature": "odd/tasks/personal-draft.md",
+      "note": "Aplicado: marca en la barra, título de ventana, nombre de la app e iconos (pick/wise; pw a 16 y 32 px)."
+    }
+  }
+}
