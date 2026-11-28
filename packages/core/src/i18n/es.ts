@@ -617,6 +617,9 @@ export const es: Record<keyof typeof en, string> = {
     "pro.col.vs": "vs {name}",
     "pro.col.vsLane": "vs línea",
     "pro.col.laneScore": "Nota",
+    "pro.laneScore.win": "Gana",
+    "pro.laneScore.even": "Igualado",
+    "pro.laneScore.lose": "Pierde",
     "pro.laneScore.help":
         "Nota de 0 a 5 del cruce contra tu rival de línea: 2,5 es igualado, más alto le gana. Sin rival de línea elegido no hay nota.",
     "settings.gameNames": "Nombres de objetos y runas",

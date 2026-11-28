@@ -595,6 +595,9 @@ export const en = {
     "pro.col.vs": "vs {name}",
     "pro.col.vsLane": "vs lane",
     "pro.col.laneScore": "Score",
+    "pro.laneScore.win": "Wins",
+    "pro.laneScore.even": "Even",
+    "pro.laneScore.lose": "Loses",
     "pro.laneScore.help":
         "0 to 5 score of the matchup against your lane opponent: 2.5 is even, higher beats it. No score until the lane opponent is picked.",
     "settings.gameNames": "Item and rune names",

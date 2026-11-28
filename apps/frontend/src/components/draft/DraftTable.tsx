@@ -10,6 +10,10 @@ import { useDraft } from "../../contexts/DraftContext";
 import { useI18n } from "../../contexts/I18nContext";
 import { Role } from "@draftgap/core/src/models/Role";
 import { Suggestion } from "@draftgap/core/src/draft/suggestions";
+import {
+    laneScore,
+    laneScoreVerdict,
+} from "@draftgap/core/src/draft/lane-score";
 import { ratingToWinrate } from "@draftgap/core/src/rating/ratings";
 import { PersonalizedSuggestion } from "@draftgap/core/src/personal/personalize";
 import { tooltip } from "../../directives/tooltip";
@@ -40,7 +44,12 @@ import { championMatchesSearch } from "../../utils/search";
 import { focusSearch } from "./Search";
 import { championName, championSortName } from "../../utils/i18n";
 import { getLaneMatchup } from "../../utils/lane-matchup";
-import { formatPercent, formatSigned, signClass } from "../../utils/format";
+import {
+    formatNumber,
+    formatPercent,
+    formatSigned,
+    signClass,
+} from "../../utils/format";
 import { useOpenBuild } from "../../hooks/useOpenBuild";
 import { createTableKeyboardNavigation } from "../../hooks/createTableKeyboardNavigation";
 import { ChampionContextMenuContent } from "./ChampionContextMenu";
@@ -237,6 +246,9 @@ export default function DraftTable() {
 
     const laneMatchup = (suggestion: Suggestion) =>
         getLaneMatchup(suggestion, enemyComp(), dataset30Days());
+
+    const scoreFor = (suggestion: Suggestion) =>
+        laneScore(laneMatchup(suggestion)?.delta);
 
     const personalOf = (suggestion: Suggestion) =>
         (suggestion as Partial<PersonalizedSuggestion>).personal;
@@ -507,6 +519,47 @@ export default function DraftTable() {
                 );
             },
             meta: { align: "right" },
+        },
+        {
+            id: "laneScore",
+            header: () => (
+                <span title={t("pro.laneScore.help")}>
+                    {t("pro.col.laneScore")}
+                </span>
+            ),
+            accessorFn: (suggestion) => scoreFor(suggestion) ?? -Infinity,
+            cell: (info) => {
+                const score = () => scoreFor(info.row.original);
+                const verdict = () => laneScoreVerdict(score());
+                return (
+                    <Show
+                        when={verdict()}
+                        fallback={<span class="text-pg-dim">—</span>}
+                    >
+                        {(v) => (
+                            <span
+                                class="inline-flex w-[52px] flex-col items-center gap-0.5 rounded-md border py-1 leading-none"
+                                classList={{
+                                    "border-pg-pos/40 bg-pg-pos/10 text-pg-pos":
+                                        v() === "win",
+                                    "border-pg-ln2 bg-pg-s2 text-pg-mu":
+                                        v() === "even",
+                                    "border-pg-neg/40 bg-pg-neg/10 text-pg-neg":
+                                        v() === "lose",
+                                }}
+                            >
+                                <span class="text-[14px] font-bold tabular-nums">
+                                    {formatNumber(score()!, 1, localeTag())}
+                                </span>
+                                <span class="text-[9px] font-semibold uppercase tracking-wide">
+                                    {t(`pro.laneScore.${v()}`)}
+                                </span>
+                            </span>
+                        )}
+                    </Show>
+                );
+            },
+            meta: { align: "right", headerClass: "w-16" },
         },
         {
             id: "actions",
