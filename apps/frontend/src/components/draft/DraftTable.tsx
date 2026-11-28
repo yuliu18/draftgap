@@ -610,10 +610,10 @@ export default function DraftTable() {
                     >
                         <button
                             type="button"
-                            class="shrink-0 rounded p-0.5 text-pg-mu hover:text-pg-tx disabled:opacity-40"
+                            class="shrink-0 rounded p-0.5 text-pg-mu hover:text-pg-tx aria-disabled:opacity-40"
                             aria-label={t("draft.hover.label")}
                             title={t("draft.hover.label")}
-                            disabled={hoverPending()}
+                            aria-disabled={hoverPending()}
                             onKeyDown={(e) => {
                                 if (e.key === "Enter") e.stopPropagation();
                             }}

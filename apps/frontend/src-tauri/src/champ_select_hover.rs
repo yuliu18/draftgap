@@ -157,3 +157,190 @@ mod tests {
         );
     }
 }
+
+/// Edge cases from the independent verification of T43 (S43): malformed or
+/// ambiguous sessions and availability lists never lead to a write.
+#[cfg(test)]
+mod probe_tests {
+    use super::*;
+
+    fn a(id: i64, cell: i64, prog: bool, done: bool, ty: &str) -> Value {
+        json!({"id": id, "actorCellId": cell, "isInProgress": prog, "completed": done, "type": ty})
+    }
+
+    #[test]
+    fn body_has_no_completed_field() {
+        let b = hover_body(1);
+        let o = b.as_object().unwrap();
+        assert_eq!(o.len(), 1);
+        assert!(o.get("completed").is_none());
+    }
+
+    #[test]
+    fn local_cell_missing_negative_or_string_writes_nothing() {
+        let acts = json!([[a(5, 0, true, false, "pick")]]);
+        assert_eq!(current_action_id(&json!({"actions": acts}), "pick"), None);
+        assert_eq!(
+            current_action_id(&json!({"localPlayerCellId": -1, "actions": acts}), "pick"),
+            None
+        );
+        assert_eq!(
+            current_action_id(&json!({"localPlayerCellId": "0", "actions": acts}), "pick"),
+            None
+        );
+        assert_eq!(
+            current_action_id(&json!({"localPlayerCellId": 0, "actions": acts}), "pick"),
+            Some(5)
+        );
+    }
+
+    #[test]
+    fn missing_fields_or_wrong_types_write_nothing() {
+        let s = |act: Value| json!({"localPlayerCellId": 2, "actions": [[act]]});
+        assert_eq!(
+            current_action_id(
+                &s(json!({"id": 1, "actorCellId": 2, "isInProgress": true, "type": "pick"})),
+                "pick"
+            ),
+            None
+        );
+        assert_eq!(
+            current_action_id(
+                &s(json!({"id": 1, "actorCellId": 2, "completed": false, "type": "pick"})),
+                "pick"
+            ),
+            None
+        );
+        assert_eq!(
+            current_action_id(
+                &s(
+                    json!({"id": 1, "actorCellId": 2, "isInProgress": "true", "completed": false, "type": "pick"})
+                ),
+                "pick"
+            ),
+            None
+        );
+        assert_eq!(
+            current_action_id(
+                &s(
+                    json!({"id": "1", "actorCellId": 2, "isInProgress": true, "completed": false, "type": "pick"})
+                ),
+                "pick"
+            ),
+            None
+        );
+        assert_eq!(
+            current_action_id(
+                &s(
+                    json!({"id": -1, "actorCellId": 2, "isInProgress": true, "completed": false, "type": "pick"})
+                ),
+                "pick"
+            ),
+            None
+        );
+        assert_eq!(
+            current_action_id(
+                &s(
+                    json!({"id": 1.5, "actorCellId": 2, "isInProgress": true, "completed": false, "type": "pick"})
+                ),
+                "pick"
+            ),
+            None
+        );
+        assert_eq!(
+            current_action_id(&s(a(1, 2, true, false, "ten_bans_reveal")), "ban"),
+            None
+        );
+        assert_eq!(
+            current_action_id(&s(a(1, 2, true, false, "Pick")), "pick"),
+            None
+        );
+        assert_eq!(
+            current_action_id(&s(a(1, 3, true, false, "pick")), "pick"),
+            None
+        );
+        assert_eq!(
+            current_action_id(&s(a(1, 2, true, false, "pick")), "pick"),
+            Some(1)
+        );
+    }
+
+    #[test]
+    fn malformed_or_ambiguous_actions_write_nothing() {
+        assert_eq!(
+            current_action_id(&json!({"localPlayerCellId": 0}), "pick"),
+            None
+        );
+        assert_eq!(
+            current_action_id(&json!({"localPlayerCellId": 0, "actions": {}}), "pick"),
+            None
+        );
+        assert_eq!(
+            current_action_id(
+                &json!({"localPlayerCellId": 0, "actions": [a(1, 0, true, false, "pick")]}),
+                "pick"
+            ),
+            None
+        );
+        assert_eq!(current_action_id(&json!(null), "pick"), None);
+        assert_eq!(
+            current_action_id(
+                &json!({"localPlayerCellId": 0, "actions": [[a(1, 0, true, false, "pick")], 7]}),
+                "pick"
+            ),
+            None
+        );
+        assert_eq!(
+            current_action_id(
+                &json!({"localPlayerCellId": 0, "actions": [[a(1, 0, true, false, "pick")], [a(2, 0, true, false, "pick")]]}),
+                "pick"
+            ),
+            None
+        );
+        assert_eq!(
+            current_action_id(
+                &json!({"localPlayerCellId": 0, "actions": [[a(1, 0, true, false, "pick"), a(-2, 0, true, false, "pick")]]}),
+                "pick"
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn blind_pick_uses_only_the_local_players_action() {
+        let s = json!({"localPlayerCellId": 3, "actions": [[
+            a(10, 0, true, false, "pick"), a(11, 1, true, false, "pick"),
+            a(13, 3, true, false, "pick"), a(14, 4, true, false, "pick")]]});
+        assert_eq!(current_action_id(&s, "pick"), Some(13));
+        assert_eq!(current_action_id(&s, "ban"), None);
+    }
+
+    #[test]
+    fn availability_edges() {
+        assert_eq!(
+            check_availability(&json!([]), 89),
+            Err("champion_unavailable")
+        );
+        assert_eq!(
+            check_availability(&json!({"0": 89}), 89),
+            Err("client_error: champion availability")
+        );
+        assert_eq!(
+            check_availability(&json!([89, 0]), 89),
+            Err("client_error: champion availability")
+        );
+        assert_eq!(
+            check_availability(&json!([89, -1]), 89),
+            Err("client_error: champion availability")
+        );
+        assert_eq!(
+            check_availability(&json!([89.0]), 89),
+            Err("client_error: champion availability")
+        );
+        assert_eq!(check_availability(&json!([89, 89]), 89), Ok(()));
+        assert_eq!(
+            check_availability(&json!("89"), 89),
+            Err("client_error: champion availability")
+        );
+    }
+}

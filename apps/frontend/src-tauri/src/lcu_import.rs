@@ -215,8 +215,9 @@ pub fn merge_item_sets(existing: &Value, ours: Value, champion_id: i64) -> Resul
 
 // ---- LCU access (not unit tested: needs a running client) ----
 
-/// Sends one write. The path is always built by this module from fixed
-/// segments and validated integers; the token is never part of an error.
+/// Sends one write. Callers (this module and `champ_select_hover`) build the
+/// path from fixed segments and validated integers; the token is never part
+/// of an error.
 pub(crate) async fn lcu_write(
     state: &tauri::State<'_, AppState>,
     method: Method,
