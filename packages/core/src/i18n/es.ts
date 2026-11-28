@@ -109,6 +109,9 @@ export const es: Record<keyof typeof en, string> = {
     "matchupChat.compose": "Pregunta sobre el cruce…",
     "matchupChat.send": "Enviar",
     "matchupChat.busy": "Generando respuesta…",
+    "matchupChat.chooseAlly": "Tu campeón",
+    "matchupChat.automaticAlly": "Automático",
+    "matchupChat.loadingKits": "Cargando las habilidades de los campeones…",
     "matchupChat.error": "No se pudo generar la respuesta: {error}",
     "matchupChat.disclaimer":
         "Las respuestas las genera el modelo configurado y pueden ser incorrectas.",

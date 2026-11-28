@@ -9,6 +9,7 @@ import {
     useContext,
 } from "solid-js";
 import { displayNameByRole, Role } from "@draftgap/core/src/models/Role";
+import { getStats } from "@draftgap/core/src/draft/utils";
 import {
     createChampionKitLoader,
     ChampionKit,
@@ -83,10 +84,34 @@ function createMatchupChatContext() {
             role: pick.role,
         })),
     );
-    const selectedAllyIndex = () =>
-        selection.type === "pick" && selection.team === "ally"
+    const [manualAlly, setManualAlly] = createSignal<string>();
+    const manualAllies = createMemo(() =>
+        ownAllyIndex() === undefined
+            ? allyPicks().flatMap(({ championKey }) =>
+                  championKey === undefined ? [] : [championKey],
+              )
+            : [],
+    );
+    const selectedAllyIndex = () => {
+        const key = manualAlly();
+        if (key !== undefined && manualAllies().includes(key)) {
+            return allyPicks().findIndex((pick) => pick.championKey === key);
+        }
+        return selection.type === "pick" && selection.team === "ally"
             ? selection.index
             : undefined;
+    };
+    // The predicted composition can include hovers; only locked enemies count.
+    const lockedEnemyComp = createMemo(
+        () =>
+            new Map(
+                [...opponentTeamComp()].filter(([, key]) =>
+                    opponentTeam.some(
+                        (pick) => getPickedChampionKey(pick) === key,
+                    ),
+                ),
+            ),
+    );
     const matchup = createMemo(() => {
         const mine = myOverride();
         return resolveMatchupSlots(
@@ -94,26 +119,20 @@ function createMatchupChatContext() {
             mine ? 0 : ownAllyIndex(),
             mine ? undefined : selectedAllyIndex(),
             allyTeamComp(),
-            opponentTeamComp(),
+            lockedEnemyComp(),
         );
     });
     const me = () => matchup().me;
     const myChampionKey = () =>
-        me()?.championKey ??
-        selectAllyMatchupPick(allyPicks(), ownAllyIndex(), selectedAllyIndex())
-            ?.championKey;
-    const opponent = createMemo(() => {
-        const override = opponentOverride();
-        if (override) return override;
-        const predicted = matchup().opponent;
-        // A predicted composition can include hovered champions, not just picks.
-        return predicted &&
-            opponentTeam.some(
-                (pick) => getPickedChampionKey(pick) === predicted.championKey,
-            )
-            ? predicted
-            : undefined;
-    });
+        myOverride()?.championKey ??
+        selectAllyMatchupPick(
+            allyPicks(),
+            ownAllyIndex(),
+            selectedAllyIndex(),
+            allyTeamComp(),
+            lockedEnemyComp(),
+        )?.championKey;
+    const opponent = () => opponentOverride() ?? matchup().opponent;
 
     const phase = createMemo<MatchupPhase>(
         () => phaseOverride() ?? (draftFinished() ? "in-game" : "champ-select"),
@@ -178,13 +197,22 @@ function createMatchupChatContext() {
         const theirs = opponent();
         if (!data || !mine || !theirs) return undefined;
 
-        const stats = matchupStatsFor(
-            data,
-            mine.championKey,
-            mine.role,
-            theirs.championKey,
-            theirs.role,
-        );
+        // The current-patch dataset can omit a role's matchup table.
+        const stats = data.championData[mine.championKey]?.statsByRole[
+            mine.role
+        ]?.matchup?.[theirs.role]
+            ? matchupStatsFor(
+                  data,
+                  mine.championKey,
+                  mine.role,
+                  theirs.championKey,
+                  theirs.role,
+              )
+            : {
+                  matchup: { games: 0, wins: 0 },
+                  mine: getStats(data, mine.championKey, mine.role),
+                  theirs: getStats(data, theirs.championKey, theirs.role),
+              };
         const side = (
             slot: Slot,
             kit: ChampionKit | undefined,
@@ -297,6 +325,9 @@ function createMatchupChatContext() {
     return {
         me,
         myChampionKey,
+        manualAllies,
+        manualAlly,
+        setManualAlly,
         opponent,
         lastRequest,
         phase,

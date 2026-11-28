@@ -109,6 +109,57 @@ describe("resolveMatchupSlots", () => {
         ).toEqual({ me: undefined, opponent: undefined });
     });
 
+    test("without a client, prefers a paired ally when selection is empty or absent", () => {
+        const enemies = new Map([[Role.Top, darius.championKey]]);
+        for (const selected of [undefined, 2]) {
+            expect(
+                resolveMatchupSlots(
+                    [ahri, { championKey: garen.championKey }, {}],
+                    undefined,
+                    selected,
+                    allyComp,
+                    enemies,
+                ),
+            ).toEqual({ me: garen, opponent: darius });
+        }
+    });
+
+    test("without a client or paired lane, falls back to the first locked ally", () => {
+        expect(
+            resolveMatchupSlots(
+                [{}, ahri, garen],
+                undefined,
+                0,
+                allyComp,
+                new Map(),
+            ),
+        ).toEqual({ me: ahri, opponent: undefined });
+    });
+
+    test("without a client, honors a selected ally even if another ally is paired", () => {
+        expect(
+            resolveMatchupSlots(
+                [ahri, garen],
+                undefined,
+                0,
+                allyComp,
+                new Map([[Role.Top, darius.championKey]]),
+            ),
+        ).toEqual({ me: ahri, opponent: undefined });
+    });
+
+    test("without a client, bypasses a selected ally without a resolvable role", () => {
+        expect(
+            resolveMatchupSlots(
+                [{ championKey: "Unknown" }, garen],
+                undefined,
+                0,
+                allyComp,
+                enemyComp,
+            ),
+        ).toEqual({ me: garen, opponent: darius });
+    });
+
     test("an own index outside the team falls back to the selected ally", () => {
         expect(resolveMatchupSlots([ahri], 7, 0, allyComp, enemyComp)).toEqual({
             me: ahri,

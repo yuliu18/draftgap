@@ -113,6 +113,18 @@ export function LanePanel(props: { class?: string }) {
                 aside={focus() ? roleName(focus()!.role) : undefined}
             />
             <div class="min-h-0 flex-1 overflow-y-auto">
+                <Show when={isDesktop}>
+                    <Dialog>
+                        <DialogTrigger
+                            as={ProButton}
+                            size="lg"
+                            class="mx-4 mt-4 justify-start font-normal text-pg-mu"
+                        >
+                            {t("pro.lane.ask")}
+                        </DialogTrigger>
+                        <DraftMatchupChat />
+                    </Dialog>
+                </Show>
                 <Show
                     when={focus()}
                     fallback={
@@ -194,35 +206,6 @@ export function LanePanel(props: { class?: string }) {
                                 </ProButton>
                                 <Show when={team() === "ally"}>
                                     <ExplainSuggestionsButton />
-                                </Show>
-                                <Show
-                                    when={
-                                        isDesktop &&
-                                        team() === "ally" &&
-                                        matchup()?.opponentKey
-                                    }
-                                >
-                                    <Dialog>
-                                        <DialogTrigger
-                                            as={ProButton}
-                                            size="lg"
-                                            class="justify-start font-normal text-pg-mu"
-                                        >
-                                            {t("pro.lane.ask")}
-                                        </DialogTrigger>
-                                        <DraftMatchupChat
-                                            me={{
-                                                championKey:
-                                                    current().championKey,
-                                                role: current().role,
-                                            }}
-                                            opponent={{
-                                                championKey:
-                                                    matchup()!.opponentKey,
-                                                role: current().role,
-                                            }}
-                                        />
-                                    </Dialog>
                                 </Show>
                             </div>
                             <Show when={team() === "ally"}>

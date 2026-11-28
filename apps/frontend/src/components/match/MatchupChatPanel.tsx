@@ -38,11 +38,11 @@ export function MatchupChatPanel(props: {
     const { dataset } = useDataset();
     const { config } = useUser();
     const [text, setText] = createSignal("");
-    const enabled = () =>
-        chat.isConfigured() &&
-        chat.isReady() &&
-        !chat.busy() &&
-        !chat.kitsLoading();
+    let configNotice: HTMLParagraphElement | undefined;
+    const blocked = () => !chat.isReady() || chat.kitsLoading();
+    const enabled = () => chat.isConfigured() && !chat.busy() && !blocked();
+    const automaticAlly = () =>
+        !chat.manualAllies().includes(chat.manualAlly() ?? "");
     const name = (key: string) => {
         const champ = dataset()?.championData[key];
         return champ ? championName(champ, config) : key;
@@ -78,13 +78,19 @@ export function MatchupChatPanel(props: {
             chat.setGameId(undefined);
             chat.setRoster(undefined);
             chat.setPlayers(undefined);
+            chat.setManualAlly(undefined);
         }),
     );
 
-    function submit() {
-        if (!enabled() || !text().trim()) return;
-        void chat.send(text());
-        setText("");
+    function submit(question?: string) {
+        if (!chat.isConfigured()) {
+            configNotice?.focus();
+            return;
+        }
+        const message = question ?? text();
+        if (!enabled() || !message.trim()) return;
+        void chat.send(message);
+        if (question === undefined) setText("");
     }
 
     return (
@@ -110,15 +116,61 @@ export function MatchupChatPanel(props: {
                     </span>
                 }
             />
+            <Show
+                when={
+                    props.phase === "champ-select" &&
+                    chat.manualAllies().length > 1
+                }
+            >
+                <label class="flex items-center gap-2 px-4 pt-3 text-pg-mu">
+                    {t("matchupChat.chooseAlly")}
+                    <select
+                        class="min-w-0 rounded border border-pg-ln2 bg-pg-bg px-2 py-1"
+                        onChange={(event) =>
+                            chat.setManualAlly(
+                                event.currentTarget.value || undefined,
+                            )
+                        }
+                    >
+                        <option value="" selected={automaticAlly()}>
+                            {t("matchupChat.automaticAlly")}
+                        </option>
+                        <For each={chat.manualAllies()}>
+                            {(key) => (
+                                <option
+                                    value={key}
+                                    selected={chat.manualAlly() === key}
+                                >
+                                    {name(key)}
+                                </option>
+                            )}
+                        </For>
+                    </select>
+                </label>
+            </Show>
             <div
                 class="flex min-h-32 flex-1 flex-col gap-3 overflow-y-auto p-4"
                 role="log"
             >
                 <Show when={!chat.isConfigured()}>
-                    <p class="text-pg-mu">{t("explain.notConfigured")}</p>
+                    <p ref={configNotice} tabindex={-1} class="text-pg-mu">
+                        {t("explain.notConfigured")}
+                    </p>
                 </Show>
                 <Show when={!chat.isReady()}>
                     <p class="text-pg-dim">{waitingMessage()}</p>
+                </Show>
+                <Show
+                    when={
+                        chat.isConfigured() &&
+                        chat.isReady() &&
+                        chat.kitsLoading() &&
+                        !chat.busy()
+                    }
+                >
+                    <p role="status" class="text-pg-mu">
+                        {t("matchupChat.loadingKits")}
+                    </p>
                 </Show>
                 <For each={chat.history()}>
                     {(turn) => (
@@ -160,10 +212,13 @@ export function MatchupChatPanel(props: {
                         {(question) => (
                             <button
                                 type="button"
-                                disabled={!enabled()}
+                                disabled={
+                                    chat.busy() ||
+                                    (chat.isConfigured() && blocked())
+                                }
                                 class="rounded border border-pg-ln2 px-2 py-1 text-left text-[11px] text-pg-mu hover:bg-pg-s2 disabled:opacity-60"
                                 onClick={() =>
-                                    void chat.send(t(question as MessageKey))
+                                    submit(t(question as MessageKey))
                                 }
                             >
                                 {t(question as MessageKey)}
@@ -199,7 +254,7 @@ export function MatchupChatPanel(props: {
     );
 }
 
-export function DraftMatchupChat(props: { me: Pick; opponent: Pick }) {
+export function DraftMatchupChat() {
     const { t } = useI18n();
     return (
         <DialogContent class="block max-w-md bg-pg-bg p-3 font-pro text-[13px] text-pg-tx [&>button:last-child]:right-5 [&>button:last-child]:top-5">
@@ -207,8 +262,6 @@ export function DraftMatchupChat(props: { me: Pick; opponent: Pick }) {
             <MatchupChatPanel
                 class="h-[min(36rem,75vh)] [&>div:first-child]:pr-12"
                 phase="champ-select"
-                me={props.me}
-                opponent={props.opponent}
             />
         </DialogContent>
     );
