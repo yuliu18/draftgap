@@ -23,6 +23,13 @@
       "tradeoff": "La palabra se reconoce enseguida y el símbolo recuerda a una línea del mapa sin copiar nada del juego; como icono suelto es el más abstracto.",
       "width": 1440,
       "height": 1100
+    },
+    {
+      "file": "04-nombre-como-logo.html",
+      "title": "D · El nombre es el logo",
+      "tradeoff": "El nombre se lee en la barra, el Dock y el Finder sin aprender un símbolo; a 32 y 16 px pasa a \"pw\", menos reconocible.",
+      "width": 1440,
+      "height": 1100
     }
   ]
 }
