@@ -69,6 +69,19 @@ describe("parseInline", () => {
         ]);
     });
 
+    test("a double-backtick code span hides markers from an outer emphasis", () => {
+        expect(parseInline("*a ``x*y`` b*")).toEqual([
+            {
+                type: "em",
+                children: [
+                    { type: "text", text: "a " },
+                    { type: "code", text: "x*y" },
+                    { type: "text", text: " b" },
+                ],
+            },
+        ]);
+    });
+
     test("a link keeps its label and url, never raw HTML", () => {
         expect(
             parseInline('ver [la guía](https://x.y/z) <b onclick="x">b</b>'),
@@ -297,6 +310,36 @@ describe("parseMarkdown", () => {
         expect(parseMarkdown("a | b").map((b) => b.type)).toEqual([
             "paragraph",
         ]);
+    });
+
+    test("an escaped pipe stays inside its table cell", () => {
+        expect(parseMarkdown("| a \\| b | c |\n| --- | --- |")).toEqual([
+            {
+                type: "table",
+                header: [
+                    [{ type: "text", text: "a | b" }],
+                    [{ type: "text", text: "c" }],
+                ],
+                rows: [],
+            },
+        ]);
+    });
+
+    test("nesting deeper than the limit ends as text and terminates", () => {
+        const blocks = parseMarkdown(">".repeat(50) + " fondo");
+        let depth = 0;
+        let node = blocks[0];
+        while (node?.type === "quote") {
+            depth++;
+            node = node.children[0];
+        }
+        expect(depth).toBe(8);
+        expect(node).toEqual({
+            type: "paragraph",
+            lines: [[{ type: "text", text: ">".repeat(42) + " fondo" }]],
+        });
+        const nested = parseInline("*".repeat(40) + "x" + "*".repeat(40));
+        expect(nested.length).toBeGreaterThan(0);
     });
 
     test("CRLF input parses like LF", () => {

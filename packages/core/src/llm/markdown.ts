@@ -40,8 +40,11 @@ function findClosing(text: string, delim: string, from: number) {
             continue;
         }
         if (text[j] === "`") {
-            const end = text.indexOf("`", j + 1);
-            if (end !== -1) j = end;
+            // Skip a whole code span, matched by a run of the same length.
+            let run = 0;
+            while (text[j + run] === "`") run++;
+            const end = text.indexOf("`".repeat(run), j + run);
+            j = end === -1 ? j + run - 1 : end + run - 1;
             continue;
         }
         if (!text.startsWith(delim, j) || isSpace(text[j - 1])) continue;
@@ -158,7 +161,21 @@ function splitRow(line: string) {
     let row = line.trim();
     if (row.startsWith("|")) row = row.slice(1);
     if (row.endsWith("|") && !row.endsWith("\\|")) row = row.slice(0, -1);
-    return row.split(/(?<!\\)\|/).map((cell) => cell.trim());
+    // A manual scan rather than a lookbehind regex, which older WebKit
+    // versions refuse to parse at all.
+    const cells: string[] = [];
+    let cell = "";
+    for (let i = 0; i < row.length; i++) {
+        if (row[i] === "\\" && row[i + 1] === "|") {
+            cell += "\\|";
+            i++;
+        } else if (row[i] === "|") {
+            cells.push(cell.trim());
+            cell = "";
+        } else cell += row[i];
+    }
+    cells.push(cell.trim());
+    return cells;
 }
 
 function isTableStart(lines: string[], i: number) {

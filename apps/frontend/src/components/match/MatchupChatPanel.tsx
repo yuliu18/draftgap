@@ -110,19 +110,16 @@ export function MatchupChatPanel(props: { class?: string; loading?: boolean }) {
                     </>
                 }
             />
-            <Show when={showDetails()}>
-                <div
-                    id={detailsId}
-                    class="flex max-h-[45%] shrink-0 flex-col gap-2 overflow-y-auto border-b border-pg-ln p-3 text-[11px] text-pg-dim"
-                >
-                    <p>{t("matchupChat.disclaimer")}</p>
-                    <Show when={chat.lastRequest()} keyed>
-                        {(details) => (
-                            <LlmRequestDisclosure request={details} />
-                        )}
-                    </Show>
-                </div>
-            </Show>
+            <div
+                id={detailsId}
+                hidden={!showDetails()}
+                class="flex max-h-[45%] shrink-0 flex-col gap-2 overflow-y-auto border-b border-pg-ln p-3 text-[11px] text-pg-dim"
+            >
+                <p>{t("matchupChat.disclaimer")}</p>
+                <Show when={chat.lastRequest()} keyed>
+                    {(details) => <LlmRequestDisclosure request={details} />}
+                </Show>
+            </div>
             <Show
                 when={
                     chat.phase() === "champ-select" &&
@@ -276,27 +273,29 @@ export function MatchupChatPanel(props: { class?: string; loading?: boolean }) {
                     submit();
                 }}
             >
-                <Show when={showQuestions()}>
-                    <div id={questionsId} class="grid grid-cols-2 gap-1">
-                        <For each={chat.questions()}>
-                            {(question) => (
-                                <button
-                                    type="button"
-                                    disabled={
-                                        chat.busy() ||
-                                        (chat.isConfigured() && blocked())
-                                    }
-                                    class="min-w-0 rounded border border-pg-ln2 px-2 py-1 text-left text-[11px] leading-tight text-pg-mu hover:bg-pg-s2 disabled:opacity-60"
-                                    onClick={() =>
-                                        submit(t(question as MessageKey))
-                                    }
-                                >
-                                    {t(question as MessageKey)}
-                                </button>
-                            )}
-                        </For>
-                    </div>
-                </Show>
+                <div
+                    id={questionsId}
+                    hidden={!showQuestions()}
+                    class="grid grid-cols-2 gap-1"
+                >
+                    <For each={chat.questions()}>
+                        {(question) => (
+                            <button
+                                type="button"
+                                disabled={
+                                    chat.busy() ||
+                                    (chat.isConfigured() && blocked())
+                                }
+                                class="min-w-0 rounded border border-pg-ln2 px-2 py-1 text-left text-[11px] leading-tight text-pg-mu hover:bg-pg-s2 disabled:opacity-60"
+                                onClick={() =>
+                                    submit(t(question as MessageKey))
+                                }
+                            >
+                                {t(question as MessageKey)}
+                            </button>
+                        )}
+                    </For>
+                </div>
                 <div class="flex gap-2">
                     <button
                         type="button"
