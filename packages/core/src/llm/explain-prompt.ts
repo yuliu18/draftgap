@@ -164,10 +164,12 @@ function splitThinking(text: string) {
         end = block.start;
     }
     parts.push(text.slice(answerStart, end));
-    return {
-        answer: parts.reverse().join("").trim(),
-        thinking: answerStart > 0 || blocks.length > 0,
-    };
+    const answer = parts.reverse().join("").trim();
+    // What is left starts with a block that never closed: reasoning cut off.
+    if (openings.length > 0 && /^<think\s*>/i.test(answer)) {
+        return { answer: "", thinking: true };
+    }
+    return { answer, thinking: answerStart > 0 || blocks.length > 0 };
 }
 
 export function extractExplanation(response: unknown): string {

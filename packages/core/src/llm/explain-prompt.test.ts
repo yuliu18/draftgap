@@ -158,6 +158,17 @@ describe("extractExplanation", () => {
     test("returns trimmed content", () => {
         expect(extractExplanation(ok("  hola \n"))).toBe("hola");
     });
+    test("a finished reasoning block followed by one cut off is truncated, not an answer", () => {
+        expect(() =>
+            extractExplanation(
+                ok("<think>a</think>\n<think>partial reasoning"),
+            ),
+        ).toThrow("truncated");
+        expect(
+            extractExplanation(ok("<think>a</think>Answer about <think> tags")),
+        ).toBe("Answer about <think> tags");
+    });
+
     test("discards everything through the last orphan closing tag", () => {
         expect(extractExplanation(ok("reason only</think>Final answer"))).toBe(
             "Final answer",
