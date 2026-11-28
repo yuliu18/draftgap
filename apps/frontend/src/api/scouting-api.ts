@@ -9,9 +9,11 @@ import {
     ScoutingSnapshot,
 } from "@draftgap/core/src/scouting/scouting-snapshot";
 
-export async function getGameStatus(): Promise<GameStatus | null> {
+type ClientGameStatus = GameStatus & { queueId: number | null };
+
+export async function getGameStatus(): Promise<ClientGameStatus | null> {
     try {
-        return await invoke<GameStatus>("get_game_status");
+        return await invoke<ClientGameStatus>("get_game_status");
     } catch (error) {
         if (isClientUnreachable(error)) return null;
         throw error;

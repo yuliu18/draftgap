@@ -7,6 +7,8 @@ import {
     createResource,
     createSignal,
     batch,
+    on,
+    onCleanup,
     useContext,
 } from "solid-js";
 import { analyzeBuild } from "@draftgap/core/src/builds/analysis";
@@ -27,10 +29,9 @@ import { useDraftAnalysis } from "./DraftAnalysisContext";
 import { useDataset } from "./DatasetContext";
 import { useDraftView } from "./DraftViewContext";
 import { DEFAULT_BUILD_TIER } from "@draftgap/core/src/builds/lolalytics-page";
-import { inGameId } from "@draftgap/core/src/scouting/match-view";
 import { rankedQueueFor } from "@draftgap/core/src/scouting/game-queue";
 import { useMedia } from "../hooks/useMedia";
-import { createMatchScouting } from "../hooks/createMatchScouting";
+import { getGameStatus } from "../api/scouting-api";
 import { getOwnRankTiers } from "../api/own-rank-api";
 import { fetchLolalyticsPage } from "../api/lolalytics-api";
 
@@ -163,32 +164,55 @@ export function createBuildContext() {
     };
 
     const { isDesktop } = useMedia();
-    const { current, status } = createMatchScouting(isDesktop);
-    const gameId = () => {
-        const game = status();
-        return game ? inGameId(game) : undefined;
+    const statusSource = createMemo(() => {
+        if (!isDesktop || currentDraftView().type !== "builds") return;
+        const pick = buildPick();
+        return { pick, champion: championKey() };
+    });
+    const [statusResult, setStatusResult] = createSignal<{
+        source: NonNullable<ReturnType<typeof statusSource>>;
+        status: Awaited<ReturnType<typeof getGameStatus>>;
+    }>();
+    createEffect(
+        on(statusSource, (source) => {
+            if (!source) return;
+            let active = true;
+            onCleanup(() => {
+                active = false;
+            });
+            void getGameStatus()
+                .catch(() => null)
+                .then((status) => {
+                    if (active) setStatusResult({ source, status });
+                });
+        }),
+    );
+    const currentStatus = () => {
+        const result = statusResult();
+        return result?.source === statusSource() ? result : undefined;
     };
+    const statusReady = () => !isDesktop || currentStatus() !== undefined;
     const ownRanks = createQuery(() => ({
-        queryKey: ["build-own-rank", gameId()],
+        queryKey: ["build-own-rank", currentStatus()?.status?.gameId],
         queryFn: async () => (await getOwnRankTiers()) ?? null,
-        enabled: isDesktop && currentDraftView().type === "builds",
+        enabled: isDesktop && statusReady(),
         staleTime: 30_000,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
     }));
     const requestedTier = () => {
-        const snapshot = current()?.snapshot;
-        const queueId =
-            snapshot?.status === "available" ? snapshot.queueId : undefined;
+        const queueId = currentStatus()?.status?.queueId;
         const ranks = ownRanks.data;
         return (
-            (queueId === undefined
-                ? undefined
-                : ranks?.[rankedQueueFor(queueId)]) ??
+            (queueId == null ? undefined : ranks?.[rankedQueueFor(queueId)]) ??
             ranks?.solo ??
             ranks?.flex ??
             DEFAULT_BUILD_TIER
         );
     };
 
+    const tierReady = () =>
+        statusReady() && (!isDesktop || !ownRanks.isLoading);
     const queryClient = useQueryClient();
     const query = createQuery(() => ({
         queryKey: [
@@ -198,13 +222,13 @@ export function createBuildContext() {
             theirTeamComp() ? Object.fromEntries(theirTeamComp()!) : undefined,
             dataset(),
             requestedTier(),
-        ],
-        queryFn: async () => {
+        ] as const,
+        queryFn: async ({ queryKey: [, , , , , tier] }) => {
             if (championKey() === undefined || !theirTeamComp() || !dataset()) {
                 return null;
             }
 
-            return await fetchBuildData(
+            const data = await fetchBuildData(
                 queryClient,
                 dataset()!,
                 championKey()!,
@@ -213,8 +237,9 @@ export function createBuildContext() {
                 // Build data is read from the Lolalytics build page; leaving
                 // this argument out selects the legacy ax.lolalytics.com path.
                 fetchLolalyticsPage,
-                requestedTier(),
+                tier,
             );
+            return [...data, tier] as const;
         },
         refetchInterval: false,
         refetchOnMount: false,
@@ -222,7 +247,11 @@ export function createBuildContext() {
         refetchOnReconnect: false,
         retry: 1,
         get enabled() {
-            return buildPick() != null && currentDraftView().type === "builds";
+            return (
+                buildPick() != null &&
+                currentDraftView().type === "builds" &&
+                tierReady()
+            );
         },
     }));
     createEffect(() => {
@@ -234,7 +263,11 @@ export function createBuildContext() {
     const partialBuildDataset = () => query.data?.[0];
     const fullBuildDataset = () => query.data?.[1];
     const buildTier = () => query.data?.[2];
-    const buildTierFallback = () => buildTier() !== requestedTier();
+    const buildTierFallback = () =>
+        tierReady() &&
+        !query.isFetching &&
+        query.data != null &&
+        query.data[2] !== query.data[3];
 
     (window as any).DRAFTGAP_DEBUG.fullBuildDataset = fullBuildDataset;
 

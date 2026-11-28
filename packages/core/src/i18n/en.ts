@@ -487,7 +487,7 @@ export const en = {
         "Matches without a recorded queue (All only): {count}.",
     "build.recommended.tier": "Statistics for {tier} (not filtered by queue).",
     "build.recommended.tierFallback":
-        "Statistics for {tier}: fewer than 500 games at your rank.",
+        "Statistics for {tier}: data at your rank was unavailable or had fewer than 500 games.",
     "analyzer.empty":
         "No match has performance data yet. Sync your match history from the League client (Settings > Personal) to fill it: older matches are enriched on the next sync.",
     "analyzer.partial":

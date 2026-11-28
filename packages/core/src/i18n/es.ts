@@ -508,7 +508,7 @@ export const es: Record<keyof typeof en, string> = {
         "Partidas sin cola registrada (solo en Todas): {count}.",
     "build.recommended.tier": "Estadísticas de {tier} (sin filtro por cola).",
     "build.recommended.tierFallback":
-        "Estadísticas de {tier}: menos de 500 partidas en tu rango.",
+        "Estadísticas de {tier}: no había datos de tu rango o había menos de 500 partidas.",
     "analyzer.empty":
         "Ninguna partida tiene datos de rendimiento todavía. Sincronice el historial desde el cliente (Ajustes > Personal) para rellenarlo: las partidas antiguas se completan en la siguiente sincronización.",
     "analyzer.partial":

@@ -18,7 +18,7 @@ import { LolalyticsRole } from "../../../../apps/dataset/src/lolalytics/roles";
 
 export type PageFetcher = (url: string) => Promise<string>;
 
-const TIERS = [
+export const TIERS = [
     "iron",
     "bronze",
     "silver",

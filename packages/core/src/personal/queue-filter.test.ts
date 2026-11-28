@@ -13,6 +13,7 @@ test("filters exact ranked queues and preserves unfiltered history", () => {
         matches: all,
         missingQueue: 0,
     });
+    expect(filterPersonalMatchesByQueue(all, "all").matches).toBe(all);
     expect(filterPersonalMatchesByQueue(all, "solo")).toEqual({
         matches: [solo],
         missingQueue: 2,

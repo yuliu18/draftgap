@@ -34,7 +34,6 @@ const scoutedPlayers = [
     {
         team: "ally" as const,
         championName: "Jinx",
-        gameQueue: "solo" as const,
         rankQueue: "solo" as const,
         rank: { status: "unranked" as const },
         summonerName: "PrivateSummonerName",
@@ -45,7 +44,6 @@ const scoutedPlayers = [
         team: "enemy" as const,
         laneOpponent: true,
         championName: "Ahri",
-        gameQueue: "solo" as const,
         rankQueue: "solo" as const,
         rank: {
             status: "ranked" as const,
@@ -58,14 +56,12 @@ const scoutedPlayers = [
     {
         team: "enemy" as const,
         championName: "Lee Sin",
-        gameQueue: "solo" as const,
         rankQueue: "solo" as const,
         rank: { status: "unknown" as const },
     },
     {
         team: "ally" as const,
         championName: "Veigar",
-        gameQueue: "solo" as const,
         rankQueue: "solo" as const,
         rank: { status: "ranked" as const, tier: "MASTER" },
         recent: { games: 2, wins: 0, topChampions: [] },
@@ -76,30 +72,47 @@ const scoutingLines = (content: string) =>
     content.split("Players (scouting):\n")[1]?.split("\n\n")[0]?.split("\n");
 
 const withPlayers = (
-    players: MatchupChatInput["players"] = scoutedPlayers,
+    roster: NonNullable<MatchupChatInput["players"]>["roster"] = scoutedPlayers,
 ) => ({
     ...input({ phase: "in-game" }),
-    players,
+    players: { queueId: 420, roster },
 });
 
 const digest = (content: string) =>
     new Bun.CryptoHasher("sha256").update(content).digest("hex");
 
 describe("buildMatchupContext", () => {
+    test.each([
+        [420, "Ranked Solo/Duo"],
+        [440, "Ranked Flex"],
+        [700, "Clash"],
+        [400, "Unranked or other"],
+        [undefined, "Unranked or other"],
+    ] as const)(
+        "names game queue %s independently of rank",
+        (gameQueue, label) => {
+            const { content } = buildMatchupContext({
+                ...withPlayers(),
+                players: { queueId: gameQueue, roster: scoutedPlayers },
+            });
+            expect(content.match(/^Queue: .+$/gm)).toEqual([`Queue: ${label}`]);
+            expect(content).toContain("Rank (Solo/Duo): GOLD II 0 LP");
+        },
+    );
     test("lists both teams with the lane opponent first and only available rank and recent stats", () => {
         const { role, content } = buildMatchupContext(withPlayers());
         expect(role).toBe("system");
         expect(scoutingLines(content)).toEqual([
-            "- Enemy (lane opponent): Ahri | Rank: GOLD II 0 LP | Recent: 2W-1L in 3 games (66.7%), KDA 3.3 | Mains: Ahri, Lux",
-            "- Ally: Jinx | Rank: unranked | Recent: unavailable",
-            "- Enemy: Lee Sin | Rank: unknown | Recent: unavailable",
-            "- Ally: Veigar | Rank: MASTER | Recent: 0W-2L in 2 games (0.0%)",
+            "- Enemy (lane opponent): Ahri | Rank (Solo/Duo): GOLD II 0 LP | Recent: 2W-1L in 3 games (66.7%), KDA 3.3 | Mains: Ahri, Lux",
+            "- Ally: Jinx | Rank (Solo/Duo): unranked | Recent: unavailable",
+            "- Enemy: Lee Sin | Rank (Solo/Duo): unknown | Recent: unavailable",
+            "- Ally: Veigar | Rank (Solo/Duo): MASTER | Recent: 0W-2L in 2 games (0.0%)",
         ]);
     });
 
     test("does not send summoner names, Riot IDs, or puuids", () => {
         const { content } = buildMatchupContext(withPlayers());
-        expect(content).toContain("- Ally: Jinx | Rank: unranked");
+        expect(content).toContain("- Ally: Jinx | Rank (Solo/Duo): unranked");
         expect(content).not.toMatch(
             /PrivateSummonerName|PrivateRiotName|#TAG|private-player-uuid/,
         );
@@ -142,7 +155,7 @@ describe("buildMatchupContext", () => {
         expect(digest(buildMatchupContext(input()).content)).toBe(
             "30b8086ce42a705d7fcb2f90574b5106800279abee8a7b3f309fbbafc03570a8",
         );
-        const withScouting = { ...input(), players: scoutedPlayers };
+        const withScouting = { ...input(), players: withPlayers().players };
         expect(buildMatchupContext(withScouting)).toEqual(
             buildMatchupContext(input()),
         );

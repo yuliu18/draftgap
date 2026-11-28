@@ -199,10 +199,15 @@ pub struct ScoutingResult {
 pub struct GameStatus {
     phase: String,
     game_id: Option<i64>,
+    queue_id: Option<i64>,
 }
 
 fn session_game_id(session: &Value) -> Option<i64> {
     session.pointer("/gameData/gameId").and_then(Value::as_i64)
+}
+
+fn session_queue_id(session: &Value) -> Option<i64> {
+    session.pointer("/gameData/queue/id").and_then(Value::as_i64)
 }
 
 async fn game_status_with<F, Fut>(fetch: F) -> Result<GameStatus, String>
@@ -231,6 +236,7 @@ where
             .unwrap_or(phase)
             .to_owned(),
         game_id: session_game_id(&session),
+        queue_id: session_queue_id(&session),
     })
 }
 
@@ -417,7 +423,7 @@ where
         status: "available".to_owned(),
         phase,
         game_id: session_game_id(&session),
-        queue_id: game_data.pointer("/queue/id").and_then(Value::as_i64),
+        queue_id: session_queue_id(&session),
         players,
     })
 }
@@ -553,20 +559,25 @@ mod tests {
     }
 
     #[test]
-    fn status_only_returns_phase_and_game_id_without_player_lookups() {
+    fn status_only_returns_phase_game_id_and_queue_without_player_lookups() {
         for phase in [
             "GameStart",
             "InProgress",
             "Reconnect",
+            "Lobby",
             "ChampSelect",
             "None",
         ] {
-            for game_id in [Some(123), None] {
+            for (game_id, queue_id) in [(Some(123), Some(440)), (None, Some(420)), (None, None)]
+            {
                 let calls = Arc::new(Mutex::new(vec![]));
                 let mut session = players_session();
                 session["phase"] = json!(phase);
                 if let Some(id) = game_id {
                     session["gameData"]["gameId"] = json!(id);
+                }
+                if let Some(id) = queue_id {
+                    session["gameData"]["queue"] = json!({"id": id});
                 }
                 let status = tauri::async_runtime::block_on(game_status_with(counting_fake(
                     phase,
@@ -576,7 +587,7 @@ mod tests {
                 .unwrap();
                 assert_eq!(
                     serde_json::to_value(status).unwrap(),
-                    json!({"phase": phase, "gameId": game_id})
+                    json!({"phase": phase, "gameId": game_id, "queueId": queue_id})
                 );
                 assert_eq!(*calls.lock().unwrap(), [PHASE_PATH, SESSION_PATH]);
             }

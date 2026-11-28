@@ -65,7 +65,7 @@ const players = scoutedPlayersForChat(
     me,
     snap.players[5],
     (id) => (id === undefined ? "Unknown champion" : `Champion ${id}`),
-    "solo",
+    420,
 );
 
 const base = (phase: "in-game" | "champ-select"): MatchupChatInput => ({
@@ -84,9 +84,8 @@ describe("scouting privacy in the matchup chat", () => {
         expect(JSON.stringify(snap.players)).toContain("GameNameX0");
         expect(JSON.stringify(players)).not.toContain("puuid-secret");
         expect(JSON.stringify(players)).not.toContain("GameNameX");
-        expect(Object.keys(players[0]).sort()).toEqual([
+        expect(Object.keys(players.roster[0]).sort()).toEqual([
             "championName",
-            "gameQueue",
             "laneOpponent",
             "me",
             "rank",
@@ -101,20 +100,20 @@ describe("scouting privacy in the matchup chat", () => {
             ...me,
             flex: { status: "ranked", tier: "DIAMOND", wins: 4, losses: 1 },
         } as const;
-        const roster = scoutedPlayersForChat(
+        const flexScouting = scoutedPlayersForChat(
             [flexPlayer, snap.players[5]],
             flexPlayer,
             snap.players[5],
             (id) => `Champion ${id}`,
-            "flex",
+            440,
         );
         const c = buildMatchupContext({
             ...base("in-game"),
-            players: roster,
+            players: flexScouting,
         }).content;
         expect(c.match(/^Queue: .+$/gm)).toEqual(["Queue: Ranked Flex"]);
         expect(c).toContain(
-            "- Ally (you): Champion 100 | Rank: DIAMOND | Recent:",
+            "- Ally (you): Champion 100 | Rank (Flex): DIAMOND | Recent:",
         );
         expect(c).toContain(
             "- Enemy (lane opponent): Champion 105 | Rank (Solo/Duo): GOLD II 12 LP | Recent:",
@@ -122,12 +121,15 @@ describe("scouting privacy in the matchup chat", () => {
     });
 
     test("marks only the player's row and places it right after the lane opponent", () => {
-        expect(players.map((player) => player.me)).toEqual(
+        expect(players.roster.map((player) => player.me)).toEqual(
             raw.players.map((_, index) => index === 0),
         );
         const c = buildMatchupContext({
             ...base("in-game"),
-            players: [...players.slice(1), players[0]],
+            players: {
+                ...players,
+                roster: [...players.roster.slice(1), players.roster[0]],
+            },
         }).content;
         const rows = c
             .split("\n")
@@ -173,20 +175,22 @@ describe("scouting privacy in the matchup chat", () => {
     test("oversized labels are capped", () => {
         const c = buildMatchupContext({
             ...base("in-game"),
-            players: [
-                {
-                    team: "enemy",
-                    championName: "x".repeat(500),
-                    gameQueue: "solo",
-                    rankQueue: "solo",
-                    rank: { status: "ranked", tier: "y".repeat(500) },
-                    recent: {
-                        games: 1,
-                        wins: 0,
-                        topChampions: ["z".repeat(500)],
+            players: {
+                queueId: 420,
+                roster: [
+                    {
+                        team: "enemy",
+                        championName: "x".repeat(500),
+                        rankQueue: "solo",
+                        rank: { status: "ranked", tier: "y".repeat(500) },
+                        recent: {
+                            games: 1,
+                            wins: 0,
+                            topChampions: ["z".repeat(500)],
+                        },
                     },
-                },
-            ],
+                ],
+            },
         }).content;
         const row = c.split("\n").find((l) => l.startsWith("- Enemy"))!;
         expect(row.length).toBeLessThanOrEqual(180);

@@ -7,6 +7,12 @@ test("chooses flex only for flex (including premades) and Clash", () => {
     expect(queues).toEqual(["flex", "flex", "solo", "solo", "solo", "solo"]);
 });
 
+test("defaults invalid and other queue IDs to the solo rank", () => {
+    expect([0, -1, NaN, 450, 490].map(rankedQueueFor)).toEqual(
+        Array(5).fill("solo"),
+    );
+});
+
 test("prefers the game queue and labels ranked fallbacks", () => {
     const solo = {
         status: "ranked",

@@ -2,7 +2,12 @@ import type { Dataset } from "../models/dataset/Dataset";
 import type { Role } from "../models/Role";
 import { getStats } from "../draft/utils";
 import { ChampionKit, formatChampionKit } from "./champion-kit";
-import { rankForGame, type RankedQueue } from "../scouting/game-queue";
+import {
+    gameQueueName,
+    rankForGame,
+    rankedQueueFor,
+    type RankedQueue,
+} from "../scouting/game-queue";
 import type { RankInfo, ScoutedPlayer } from "../scouting/scouting-snapshot";
 
 export type MatchupPhase = "champ-select" | "in-game";
@@ -23,7 +28,6 @@ type MatchupScoutedPlayer = {
     laneOpponent?: boolean;
     me?: boolean;
     championName: string;
-    gameQueue: RankedQueue;
     rankQueue: RankedQueue;
     rank:
         | Pick<
@@ -51,7 +55,10 @@ export type MatchupChatInput = {
         enemies: { championName: string; role: string }[];
     };
     /** Anonymous, in-game scouting data; never rendered in champ select. */
-    players?: readonly MatchupScoutedPlayer[];
+    players?: {
+        queueId?: number;
+        roster: readonly MatchupScoutedPlayer[];
+    };
     responseLanguage: string;
 };
 
@@ -110,16 +117,16 @@ export function scoutedPlayersForChat(
     me: ScoutedPlayer,
     opponent: ScoutedPlayer | undefined,
     championName: (championId?: number) => string,
-    gameQueue: RankedQueue,
-): MatchupScoutedPlayer[] {
-    return players.map((player) => {
+    queueId?: number,
+): NonNullable<MatchupChatInput["players"]> {
+    const gameQueue = rankedQueueFor(queueId);
+    const roster = players.map((player): MatchupScoutedPlayer => {
         const { rank, queue } = rankForGame(player, gameQueue);
         return {
             team: player.team === me.team ? "ally" : "enemy",
             laneOpponent: player === opponent,
             me: player === me,
             championName: championName(player.championId),
-            gameQueue,
             rankQueue: queue,
             rank:
                 rank.status === "ranked"
@@ -140,6 +147,7 @@ export function scoutedPlayersForChat(
             },
         };
     });
+    return { queueId, roster };
 }
 
 const shortLabel = (label: string) =>
@@ -147,7 +155,10 @@ const shortLabel = (label: string) =>
 
 const queueName = { solo: "Solo/Duo", flex: "Flex" } as const;
 
-function scoutingSection(players: readonly MatchupScoutedPlayer[]) {
+function scoutingSection({
+    queueId,
+    roster: players,
+}: NonNullable<MatchupChatInput["players"]>) {
     const laneOpponent = players.find((player) => player.laneOpponent);
     const me = players.find((player) => player.team === "ally" && player.me);
     const ordered = [
@@ -156,7 +167,7 @@ function scoutingSection(players: readonly MatchupScoutedPlayer[]) {
         ...players.filter((player) => player !== laneOpponent && player !== me),
     ];
     return [
-        `Queue: Ranked ${queueName[players[0].gameQueue]}`,
+        `Queue: ${gameQueueName(queueId)}`,
         "Players (scouting):",
         ...ordered
             .slice(0, 10)
@@ -167,7 +178,6 @@ function scoutingSection(players: readonly MatchupScoutedPlayer[]) {
                     me,
                     championName,
                     rank: info,
-                    gameQueue,
                     rankQueue,
                     recent,
                 }) => {
@@ -201,7 +211,7 @@ function scoutingSection(players: readonly MatchupScoutedPlayer[]) {
                         .slice(0, 3)
                         .map(shortLabel)
                         .join(", ");
-                    const line = `- ${side}${laneOpponent ? " (lane opponent)" : ""}: ${shortLabel(championName)} | Rank${gameQueue !== rankQueue ? ` (${queueName[rankQueue]})` : ""}: ${rank} | Recent: ${record}${kda}${mains ? ` | Mains: ${mains}` : ""}`;
+                    const line = `- ${side}${laneOpponent ? " (lane opponent)" : ""}: ${shortLabel(championName)} | Rank (${queueName[rankQueue]}): ${rank} | Recent: ${record}${kda}${mains ? ` | Mains: ${mains}` : ""}`;
                     return line.slice(0, 180);
                 },
             ),
@@ -211,7 +221,7 @@ function scoutingSection(players: readonly MatchupScoutedPlayer[]) {
 export function buildMatchupContext(input: MatchupChatInput): ChatMessage {
     const { me, opponent } = input;
     const players =
-        input.phase === "in-game" && input.players?.length
+        input.phase === "in-game" && input.players?.roster.length
             ? input.players
             : undefined;
     const lines = [

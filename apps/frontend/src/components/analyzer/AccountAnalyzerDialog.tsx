@@ -77,7 +77,7 @@ export function AccountAnalyzerContent(props: { scroll?: boolean }) {
     let rankRequestInFlight = false;
     let retryAfterRequest = false;
     const refreshTier = async (matchesChanged: boolean) => {
-        if (!mounted || (ranks()?.solo && ranks()?.flex)) return;
+        if (!mounted || ranks()) return;
         if (rankRequestInFlight) {
             if (matchesChanged) retryAfterRequest = true;
             return;
@@ -90,7 +90,7 @@ export function AccountAnalyzerContent(props: { scroll?: boolean }) {
                 const result = await getOwnRankTiers().catch(() => undefined);
                 if (!mounted) return;
                 if (result) {
-                    if (result.solo && result.flex) clearInterval(rankRetry);
+                    clearInterval(rankRetry);
                     setRanks(result);
                     return;
                 }
@@ -162,7 +162,7 @@ export function AccountAnalyzerContent(props: { scroll?: boolean }) {
         analyzePersonalMatches(
             [...filtered().matches],
             dataset(),
-            baselines()[ownTier() ?? ""],
+            baselines()[ownTier() ?? ""] ?? {},
         ),
     );
 

@@ -220,7 +220,7 @@ export function MatchScreen() {
             me,
             opponent,
             scoutedChampionName,
-            queue(),
+            snapshot()?.queueId,
         );
     });
     const winrate = () => {

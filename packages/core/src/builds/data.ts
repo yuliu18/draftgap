@@ -353,93 +353,88 @@ export async function fetchBuildData(
     fetchPage?: PageFetcher,
     requestedTier: LolalyticsBuildTier = DEFAULT_BUILD_TIER,
 ) {
-    let tier = fetchPage ? requestedTier : DEFAULT_BUILD_TIER;
-    const pageOf = (key: string) =>
+    // Convert patch from 13.7.1 to 13.7.
+    const patch = dataset.version.split(".").slice(0, 2).join(".");
+    const pageFor = (tier: LolalyticsBuildTier) =>
         fetchPage
             ? {
                   fetchPage,
-                  championId: dataset.championData[key]?.id ?? key,
+                  championId:
+                      dataset.championData[championKey]?.id ?? championKey,
                   tier,
               }
             : undefined;
-    // convert patch from 13.7.1 to 13.7
-    const patch = dataset.version.split(".").slice(0, 2).join(".");
-
-    const fetchPatch = () =>
+    const fetchChampion = (tier: LolalyticsBuildTier, period: string) =>
         queryClient.fetchQuery(
             getLolalyticsChampionOptions(
-                patch,
+                period,
                 championKey,
                 LOLALYTICS_ROLES[role],
                 undefined,
                 undefined,
-                pageOf(championKey),
+                pageFor(tier),
             ),
         );
-    let championPatchDataPromises = fetchPatch();
-    if (
-        tier !== DEFAULT_BUILD_TIER &&
-        (await championPatchDataPromises).header.n < 500
-    ) {
-        tier = DEFAULT_BUILD_TIER;
-        championPatchDataPromises = fetchPatch();
-    }
+    const fetchTier = (
+        tier: LolalyticsBuildTier,
+        championPatch = fetchChampion(tier, patch),
+    ) => {
+        const champion30Days = fetchChampion(tier, "30");
+        const page = pageFor(tier);
+        const matchups = [...opponentTeamComp.entries()].map(
+            ([opponentRole, opponentChampionKey]) =>
+                queryClient
+                    .fetchQuery(
+                        getLolalyticsChampionOptions(
+                            "30",
+                            championKey,
+                            LOLALYTICS_ROLES[role],
+                            opponentChampionKey,
+                            LOLALYTICS_ROLES[opponentRole],
+                            page
+                                ? {
+                                      ...page,
+                                      matchupId:
+                                          dataset.championData[
+                                              opponentChampionKey
+                                          ]?.id ?? opponentChampionKey,
+                                  }
+                                : undefined,
+                        ),
+                    )
+                    .then((championData) => ({
+                        championKey: opponentChampionKey,
+                        role: opponentRole,
+                        championData,
+                    }))
+                    // A matchup page that is missing or unreadable only drops
+                    // that matchup; the champion's own build stays. (The legacy
+                    // endpoint failed the whole build, so keep that for it.)
+                    .catch((e) => {
+                        if (!fetchPage) throw e;
+                        console.warn(
+                            "Matchup build data unavailable",
+                            opponentChampionKey,
+                            e,
+                        );
+                        return null;
+                    }),
+        );
 
-    const champion30DaysDataPromises = queryClient.fetchQuery(
-        getLolalyticsChampionOptions(
-            "30",
-            championKey,
-            LOLALYTICS_ROLES[role],
-            undefined,
-            undefined,
-            pageOf(championKey),
-        ),
-    );
+        return Promise.all([championPatch, champion30Days, ...matchups]);
+    };
 
-    const matchup30DaysDataPromises = [...opponentTeamComp.entries()].map(
-        ([opponentRole, opponentChampionKey]) =>
-            queryClient
-                .fetchQuery(
-                    getLolalyticsChampionOptions(
-                        "30",
-                        championKey,
-                        LOLALYTICS_ROLES[role],
-                        opponentChampionKey,
-                        LOLALYTICS_ROLES[opponentRole],
-                        fetchPage
-                            ? {
-                                  ...pageOf(championKey)!,
-                                  matchupId:
-                                      dataset.championData[opponentChampionKey]
-                                          ?.id ?? opponentChampionKey,
-                              }
-                            : undefined,
-                    ),
-                )
-                .then((championData) => ({
-                    championKey: opponentChampionKey,
-                    role: opponentRole,
-                    championData,
-                }))
-                // A matchup page that is missing or unreadable only drops
-                // that matchup; the champion's own build stays. (The legacy
-                // endpoint failed the whole build, so keep that for it.)
-                .catch((e) => {
-                    if (!fetchPage) throw e;
-                    console.warn(
-                        "Matchup build data unavailable",
-                        opponentChampionKey,
-                        e,
-                    );
-                    return null;
-                }),
-    );
-
-    const results = await Promise.all([
-        championPatchDataPromises,
-        champion30DaysDataPromises,
-        ...matchup30DaysDataPromises,
-    ]);
+    const tryRequestedTier = async () => {
+        const championPatch = fetchChampion(requestedTier, patch);
+        if ((await championPatch).header.n < 500) return;
+        return fetchTier(requestedTier, championPatch);
+    };
+    const requested =
+        fetchPage && requestedTier !== DEFAULT_BUILD_TIER
+            ? await tryRequestedTier().catch(() => undefined)
+            : undefined;
+    const tier = requested ? requestedTier : DEFAULT_BUILD_TIER;
+    const results = requested ?? (await fetchTier(DEFAULT_BUILD_TIER));
     const [championPatchData, champion30DaysData, ...matchup30DaysData] =
         results;
 

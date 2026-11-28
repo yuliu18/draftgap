@@ -487,8 +487,70 @@ describe("fetchBuildData with a page fetcher", () => {
         ).toHaveLength(3);
     });
 
+    test.each(["16.23", "30"])(
+        "a failing gold champion page for patch %s falls back for the whole build",
+        async (patch) => {
+            const [partial, full, tier] = await fetchBuildData(
+                new QueryClient(),
+                dataset,
+                "103",
+                Role.Middle,
+                opponents,
+                async (url) => {
+                    const params = new URL(url).searchParams;
+                    const isMatchup = url.includes("/vs/");
+                    if (params.get("tier") === "gold") {
+                        if (!isMatchup && params.get("patch") === patch)
+                            throw new Error("gold page unavailable");
+                        return html({
+                            ...build,
+                            header: { ...build.header, n: 500 },
+                        });
+                    }
+                    return html(isMatchup ? matchup : build);
+                },
+                "gold",
+            );
+            expect(tier).toBe("emerald_plus");
+            expect(partial.games).toBe(build.header.n);
+            expect(full.games).toBe(build.header.n);
+            expect(
+                full.matchups.map(({ championKey, games }) => [
+                    championKey,
+                    games,
+                ]),
+            ).toEqual([["238", matchup.header.n]]);
+        },
+    );
+
+    test("starts default tier pages without waiting for the patch page", async () => {
+        const calls: string[] = [];
+        let finishPatch!: () => void;
+        const patchPending = new Promise<void>((resolve) => {
+            finishPatch = resolve;
+        });
+        const pending = fetchBuildData(
+            new QueryClient(),
+            dataset,
+            "103",
+            Role.Middle,
+            opponents,
+            async (url) => {
+                calls.push(url);
+                if (url.includes("patch=16.23")) await patchPending;
+                return html(build);
+            },
+        );
+        try {
+            expect(calls).toHaveLength(3);
+        } finally {
+            finishPatch();
+            await pending;
+        }
+    });
+
     test("a matchup page that fails drops only that matchup", async () => {
-        const [, fullDs] = await fetchBuildData(
+        const [, fullDs, tier] = await fetchBuildData(
             new QueryClient(),
             dataset,
             "103",
@@ -498,9 +560,11 @@ describe("fetchBuildData with a page fetcher", () => {
                 if (url.includes("/vs/")) throw new Error("404");
                 return html(build);
             },
+            "gold",
         );
         expect(fullDs.matchups).toEqual([]);
         expect(fullDs.games).toBe(655343);
+        expect(tier).toBe("gold");
     });
 
     test("a failing champion page fails the build; desktop error propagates", async () => {

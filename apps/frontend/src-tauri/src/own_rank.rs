@@ -30,23 +30,43 @@ fn tiers(response: &Value) -> OwnRankTiers {
     }
 }
 
+fn own_rank_response(response: Result<Value, String>) -> Result<OwnRankTiers, String> {
+    response
+        .map(|response| tiers(&response))
+        .map_err(|_| "Own rank unavailable".to_owned())
+}
+
 #[tauri::command]
 pub async fn get_own_rank(state: tauri::State<'_, AppState>) -> Result<OwnRankTiers, String> {
-    // An unreachable client or an unranked player is "no rank", never an error.
+    // A successful response can report neither tier; a failed request can be retried.
     let response = get_lcu_response_with_timeout(
         &state,
         "lol-ranked/v1/current-ranked-stats",
         Some(Duration::from_secs(5)),
     )
-    .await
-    .ok();
-    Ok(tiers(response.as_ref().unwrap_or(&Value::Null)))
+    .await;
+    own_rank_response(response)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn distinguishes_client_failure_from_an_unranked_response() {
+        assert_eq!(
+            own_rank_response(Err("client response body".to_owned()))
+                .err()
+                .as_deref(),
+            Some("Own rank unavailable")
+        );
+        let unranked = own_rank_response(Ok(json!({"queueMap": {}}))).unwrap();
+        assert_eq!(
+            serde_json::to_value(unranked).unwrap(),
+            json!({"solo": null, "flex": null})
+        );
+    }
 
     #[test]
     fn maps_both_current_tiers_and_ignores_highest_rank() {
