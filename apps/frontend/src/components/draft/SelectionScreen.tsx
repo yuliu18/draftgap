@@ -252,7 +252,7 @@ export function SelectionScreen() {
                                 <LanePanel class="hidden w-[320px] shrink-0 min-[1100px]:flex" />
                             }
                         >
-                            <aside class="flex w-[340px] min-w-0 shrink-0 flex-col gap-3">
+                            <aside class="flex w-[400px] min-w-0 shrink-0 flex-col gap-3 min-[1440px]:w-[460px] min-[1800px]:w-[540px]">
                                 <LanePanel compact class="h-28 shrink-0" />
                                 <MatchupChatPanel class="min-h-0 flex-1" />
                             </aside>

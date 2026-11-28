@@ -1,4 +1,5 @@
 import { For, Match, Show, Switch, createSignal, onMount } from "solid-js";
+import { Markdown } from "../common/Markdown";
 import { Suggestion } from "@draftgap/core/src/draft/suggestions";
 import { PersonalizedSuggestion } from "@draftgap/core/src/personal/personalize";
 import { DialogContent, DialogHeader, DialogTitle } from "../common/Dialog";
@@ -94,7 +95,7 @@ export function ExplainDialog(props: Props) {
                 <Match when={resultText()} keyed>
                     {(text) => (
                         <div class="flex flex-col gap-2">
-                            <p class="whitespace-pre-wrap">{text}</p>
+                            <Markdown text={text} class="text-sm leading-5" />
                             <span class="text-sm text-neutral-400">
                                 {t("explain.disclaimer")}
                             </span>
