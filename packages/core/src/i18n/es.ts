@@ -17,17 +17,17 @@ export const es: Record<keyof typeof en, string> = {
     "menu.contact": "Contacto",
     "menu.donate": "Donar",
     "faq.title": "Preguntas frecuentes",
-    "faq.what.q": "¿Qué es DraftGap?",
+    "faq.what.q": "¿Qué es Pickwise?",
     "faq.what.a":
-        "DraftGap es una herramienta que te ayuda a elegir el mejor campeón para cada situación. En la tabla puedes ver todos los campeones que puedes elegir y su winrate al elegirlos en esta composición de equipo.",
+        "Pickwise es una herramienta que te ayuda a elegir el mejor campeón para cada situación. En la tabla puedes ver todos los campeones que puedes elegir y su winrate al elegirlos en esta composición de equipo. Pickwise está basado en DraftGap, de código abierto (licencia MIT).",
     "faq.how.q": "¿Cómo funciona?",
     "faq.how.a1":
-        "DraftGap analiza varias estadísticas: los winrates base de los campeones, los winrates de los dúos dentro de cada equipo y cada enfrentamiento entre los dos equipos. Calcula el winrate de cada composición tras elegir un posible campeón y lo muestra en la tabla. Este método se basa en el trabajo de",
+        "Pickwise analiza varias estadísticas: los winrates base de los campeones, los winrates de los dúos dentro de cada equipo y cada enfrentamiento entre los dos equipos. Calcula el winrate de cada composición tras elegir un posible campeón y lo muestra en la tabla. Este método se basa en el trabajo de",
     "faq.how.a2": "y se explica en su",
     "faq.how.video": "excelente vídeo",
-    "faq.short.q": "¿Tiene DraftGap alguna limitación?",
+    "faq.short.q": "¿Tiene Pickwise alguna limitación?",
     "faq.short.a1":
-        "DraftGap no es perfecto y hay varias cosas que tener en cuenta. No se tiene en cuenta la identidad global de la composición. La sinergia de los dúos dentro de un equipo sí se usa en los cálculos, pero la herramienta no conoce identidades de composición como «engage» o «poke». Tampoco se usa la composición de daño en el cálculo (aunque se muestra encima del winrate del equipo), así que debes tenerlo en cuenta por tu cuenta.",
+        "Pickwise no es perfecto y hay varias cosas que tener en cuenta. No se tiene en cuenta la identidad global de la composición. La sinergia de los dúos dentro de un equipo sí se usa en los cálculos, pero la herramienta no conoce identidades de composición como «engage» o «poke». Tampoco se usa la composición de daño en el cálculo (aunque se muestra encima del winrate del equipo), así que debes tenerlo en cuenta por tu cuenta.",
     "faq.short.a2":
         "Estas limitaciones se deben a que no hay datos suficientes para hacer una predicción perfecta. Además, no queremos incorporar opiniones como «Malphite es un campeón de engage» a la herramienta, ya que usar solo datos es la forma más objetiva de tomar una decisión.",
     "faq.data.q": "¿De dónde vienen los datos?",
@@ -152,9 +152,9 @@ export const es: Record<keyof typeof en, string> = {
         "Haz clic para fijar el campeón en esta posición; la posición estimada actual aparece resaltada",
     "explain.noSuggestions": "Todavía no hay sugerencias que explicar.",
     "winrateDecomp.title": "Desglose del winrate",
-    "winrateDecomp.draftgap": "Winrate de DraftGap",
+    "winrateDecomp.draftgap": "Winrate de Pickwise",
     "winrateDecomp.draftgap.tip":
-        "Winrate que DraftGap usa en el modelo, más conservador que el winrate real. Este winrate cambia mucho según el nivel de riesgo.",
+        "Winrate que Pickwise usa en el modelo, más conservador que el winrate real. Este winrate cambia mucho según el nivel de riesgo.",
     "winrateDecomp.observed": "Winrate observado",
     "winrateDecomp.observed.tip":
         "Winrate normalizado en bruto de la muestra de partidas del conjunto de datos.",
@@ -168,9 +168,9 @@ export const es: Record<keyof typeof en, string> = {
     "role.4": "Soporte",
     "team.ally": "Aliado",
     "team.opponent": "Rival",
-    "desktop.title": "App de escritorio de DraftGap",
+    "desktop.title": "App de escritorio de Pickwise",
     "desktop.intro":
-        "DraftGap tiene una app de escritorio que permite una integración fluida con el cliente de League. DraftGap detecta automáticamente cuándo se ha elegido un campeón en la selección de campeones y actualiza el draft en consecuencia. Deja que DraftGap haga el trabajo por ti.",
+        "Pickwise tiene una app de escritorio que permite una integración fluida con el cliente de League. Pickwise detecta automáticamente cuándo se ha elegido un campeón en la selección de campeones y actualiza el draft en consecuencia. Deja que Pickwise haga el trabajo por ti.",
     "desktop.mac.warn1":
         "Puede que veas el aviso «macOS no puede verificar que esta app está libre de malware», pero puedes ignorarlo con seguridad (consulta",
     "desktop.mac.warn2":
@@ -345,7 +345,7 @@ export const es: Record<keyof typeof en, string> = {
     "client.notConnected": "Cliente no conectado",
     "client.notFoundTitle": "No se encuentra el cliente de League",
     "client.notFoundBody":
-        "No se pudo encontrar el cliente de League of Legends. Asegúrate de que esté abierto y de haber iniciado sesión. Si no funciona, prueba a iniciar DraftGap como administrador.",
+        "No se pudo encontrar el cliente de League of Legends. Asegúrate de que esté abierto y de haber iniciado sesión. Si no funciona, prueba a iniciar Pickwise como administrador.",
     "client.adminError": "Error de administrador:",
     "client.noError": "Sin error",
     "toast.importFavs.title": "Importar campeones favoritos",
@@ -362,7 +362,7 @@ export const es: Record<keyof typeof en, string> = {
         "Selecciona primero una elección haciendo clic en una de ellas en el draft o en la pestaña del rival.",
     "toast.update.title": "Actualización disponible",
     "toast.update.body":
-        "Hay una nueva versión de DraftGap disponible. La app se reiniciará tras actualizar.",
+        "Hay una nueva versión de Pickwise disponible. La app se reiniciará tras actualizar.",
     "toast.later": "Más tarde",
     "toast.update": "Actualizar",
     "personal.needDesktop":
@@ -449,7 +449,7 @@ export const es: Record<keyof typeof en, string> = {
     "build.loading": "Cargando...",
     "build.fetchError": "Error al obtener los datos de la build",
     "build.needsDesktop":
-        "Los datos de la build solo se pueden leer desde la aplicación de escritorio de DraftGap",
+        "Los datos de la build solo se pueden leer desde la aplicación de escritorio de Pickwise",
     "build.selectChampion": "Selecciona un campeón para ver su build",
     "build.recommended": "Build recomendada",
     "build.builds": "Builds",
@@ -515,7 +515,7 @@ export const es: Record<keyof typeof en, string> = {
     "build.import.partial": "Ya escrito: {written}.",
     "build.import.nothingWritten": "No se escribió nada.",
     "build.import.error.pageLimit":
-        "El cliente no tiene ninguna página de runas libre. Libera o borra una página en el cliente e inténtalo de nuevo; DraftGap nunca borra tus páginas.",
+        "El cliente no tiene ninguna página de runas libre. Libera o borra una página en el cliente e inténtalo de nuevo; Pickwise nunca borra tus páginas.",
     "build.import.error.notRunning":
         "No se pudo conectar con el cliente de League. Ábrelo e inicia sesión.",
     "build.import.error.unexpected":

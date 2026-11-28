@@ -56,32 +56,18 @@ export function TopBar() {
                 <DesktopAppDialog open={showDownloadModal()} />
             </Dialog>
 
-            <div class="flex items-center gap-2 text-sm font-bold">
-                <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 20 20"
-                    aria-hidden="true"
-                    class="block"
-                >
-                    <rect
-                        x="1"
-                        y="1"
-                        width="18"
-                        height="18"
-                        rx="4"
-                        fill="none"
-                        stroke="var(--color-pg-ac)"
-                        stroke-width="2"
-                    />
-                    <path
-                        d="M6 14V6h4a3 3 0 0 1 0 6H8"
-                        fill="none"
-                        stroke="var(--color-pg-tx)"
-                        stroke-width="2"
-                    />
-                </svg>
-                DraftGap
+            <div
+                role="img"
+                aria-label="Pickwise"
+                class="font-pro text-[19px] leading-none font-bold tracking-[-0.02em] whitespace-nowrap text-pg-tx"
+            >
+                <span aria-hidden="true">
+                    pick<span class="text-pg-ac">
+                        w<span class="relative inline-block">
+                            ı<span class="absolute top-[0.02em] left-1/2 size-[0.2em] -translate-x-1/2 rounded-full bg-pg-pos" />
+                        </span>se
+                    </span>
+                </span>
             </div>
 
             <nav aria-label={t("nav.label")} class="flex h-full gap-1">

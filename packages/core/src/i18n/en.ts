@@ -15,17 +15,17 @@ export const en = {
     "menu.contact": "Contact",
     "menu.donate": "Donate",
     "faq.title": "FAQ",
-    "faq.what.q": "What is DraftGap?",
+    "faq.what.q": "What is Pickwise?",
     "faq.what.a":
-        "DraftGap is a tool to help you pick the best champion for each situation. In the table, you can see all possible champions to pick, and their winrates when picked in this teamcomp.",
+        "Pickwise is a tool to help you pick the best champion for each situation. In the table, you can see all possible champions to pick, and their winrates when picked in this teamcomp. Pickwise is based on the open-source DraftGap (MIT licence).",
     "faq.how.q": "How does this work?",
     "faq.how.a1":
-        "DraftGap analyzes a couple of statistics, the base winrates of champions, the winrates of duo's within each team and every matchup between the two teams. It calulates the winrate of each team comp after picking a possible champion, and shows this in the table. This method is based of the work of",
+        "Pickwise analyzes a couple of statistics, the base winrates of champions, the winrates of duo's within each team and every matchup between the two teams. It calulates the winrate of each team comp after picking a possible champion, and shows this in the table. This method is based of the work of",
     "faq.how.a2": "and is explained in his",
     "faq.how.video": "great video",
-    "faq.short.q": "Does DraftGap have any shortcomings?",
+    "faq.short.q": "Does Pickwise have any shortcomings?",
     "faq.short.a1":
-        "DraftGap is not perfect, and there are several things to keep in mind. The overall team comp identity is not taken into account. The synergy of duos within a team are used in the calculations, but the tool does not know about team comp identity like 'engage' or 'poke'. Damage composition is also not used in the calculation (but it is shown, above the team winrate), so you need to keep this in mind on you own.",
+        "Pickwise is not perfect, and there are several things to keep in mind. The overall team comp identity is not taken into account. The synergy of duos within a team are used in the calculations, but the tool does not know about team comp identity like 'engage' or 'poke'. Damage composition is also not used in the calculation (but it is shown, above the team winrate), so you need to keep this in mind on you own.",
     "faq.short.a2":
         "These shortcomings result from the fact that there is not enough data to make a perfect prediction. And we do not want to incorporate opinions like 'malphite is an engage champion' into the tool, as using just data is the most objective way to make a decision.",
     "faq.data.q": "Where is the data from?",
@@ -144,9 +144,9 @@ export const en = {
         "Click to lock the champion in this position, the current estimated position is highlighted",
     "explain.noSuggestions": "There are no suggestions to explain yet.",
     "winrateDecomp.title": "Winrate Decomposition",
-    "winrateDecomp.draftgap": "Draftgap winrate",
+    "winrateDecomp.draftgap": "Pickwise winrate",
     "winrateDecomp.draftgap.tip":
-        "Winrate draftgap uses in the model, more conservative than the real winrate. This winrate will heavily change depending on the risk level.",
+        "Winrate Pickwise uses in the model, more conservative than the real winrate. This winrate will heavily change depending on the risk level.",
     "winrateDecomp.observed": "Observed winrate",
     "winrateDecomp.observed.tip":
         "Raw normalized winrate from the sample of games from the dataset.",
@@ -160,9 +160,9 @@ export const en = {
     "role.4": "Support",
     "team.ally": "Ally",
     "team.opponent": "Opponent",
-    "desktop.title": "DraftGap desktop app",
+    "desktop.title": "Pickwise desktop app",
     "desktop.intro":
-        "DraftGap has a desktop app, which enables seamless integration with the League client. DraftGap will automatically detect when a champion has been picked in champion select, and will update the draft accordingly. Let DraftGap do the work for you.",
+        "Pickwise has a desktop app, which enables seamless integration with the League client. Pickwise will automatically detect when a champion has been picked in champion select, and will update the draft accordingly. Let Pickwise do the work for you.",
     "desktop.mac.warn1":
         "You may get a 'macOS cannot verify that this app is free from malware' warning, but you can safely ignore it (check",
     "desktop.mac.warn2":
@@ -327,7 +327,7 @@ export const en = {
     "client.notConnected": "Client not connected",
     "client.notFoundTitle": "Can't find League Client",
     "client.notFoundBody":
-        "Could not find the League of Legends client. Make sure it's running and you're logged in. If that doesn't work, try starting DraftGap as administrator.",
+        "Could not find the League of Legends client. Make sure it's running and you're logged in. If that doesn't work, try starting Pickwise as administrator.",
     "client.adminError": "Admin error:",
     "client.noError": "No error",
     "toast.importFavs.title": "Import favourite champions",
@@ -344,7 +344,7 @@ export const en = {
         "Select a pick first by clicking on one in the draft or opponent tab.",
     "toast.update.title": "Update available",
     "toast.update.body":
-        "A new version of DraftGap is available. The app will restart after updating.",
+        "A new version of Pickwise is available. The app will restart after updating.",
     "toast.later": "Later",
     "toast.update": "Update",
     "personal.needDesktop":
@@ -429,7 +429,7 @@ export const en = {
     "build.loading": "Loading...",
     "build.fetchError": "Error while fetching build data",
     "build.needsDesktop":
-        "Build data can only be read from the DraftGap desktop app",
+        "Build data can only be read from the Pickwise desktop app",
     "build.selectChampion": "Select a champion to view their build",
     "build.recommended": "Recommended Build",
     "build.builds": "Builds",
@@ -493,7 +493,7 @@ export const en = {
     "build.import.partial": "Already written: {written}.",
     "build.import.nothingWritten": "Nothing was written.",
     "build.import.error.pageLimit":
-        "The client has no free rune page. Delete or free one page in the client and try again; DraftGap never deletes your pages.",
+        "The client has no free rune page. Delete or free one page in the client and try again; Pickwise never deletes your pages.",
     "build.import.error.notRunning":
         "Could not reach the League client. Open it and log in.",
     "build.import.error.unexpected":

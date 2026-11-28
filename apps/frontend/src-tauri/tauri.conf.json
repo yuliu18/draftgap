@@ -41,8 +41,8 @@
         },
         "createUpdaterArtifacts": "v1Compatible"
     },
-    "productName": "DraftGap",
-    "mainBinaryName": "DraftGap",
+    "productName": "Pickwise",
+    "mainBinaryName": "Pickwise",
     "version": "3.3.0",
     "identifier": "com.draftgap",
     "plugins": {
@@ -59,7 +59,7 @@
                 "minHeight": 700,
                 "minWidth": 1100,
                 "resizable": true,
-                "title": "DraftGap",
+                "title": "Pickwise",
                 "width": 1600,
                 "useHttpsScheme": true
             }

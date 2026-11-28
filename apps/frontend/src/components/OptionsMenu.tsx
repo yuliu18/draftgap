@@ -33,7 +33,7 @@ export const OptionsDropdownMenu: Component<Props> = (props) => {
         <DropdownMenu>
             <DropdownMenuTrigger>
                 <button
-                    aria-label="Draftgap"
+                    aria-label="Pickwise"
                     class={cn(
                         buttonVariants({ variant: "transparent" }),
                         "size-7 justify-center px-0 text-pg-mu hover:text-pg-tx",
@@ -43,7 +43,7 @@ export const OptionsDropdownMenu: Component<Props> = (props) => {
                 </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent class="w-56">
-                <DropdownMenuLabel>Draftgap</DropdownMenuLabel>
+                <DropdownMenuLabel>Pickwise</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
                     <DropdownMenuItem
