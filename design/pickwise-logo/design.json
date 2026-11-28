@@ -1,0 +1,28 @@
+{
+  "title": "Logo de Pickwise",
+  "brief": "Logo y nombre nuevos (Pickwise) para la app personal de draft de League of Legends en macOS: barra superior, icono de la app y símbolo en claro y oscuro.",
+  "feature": "odd/tasks/personal-draft.md",
+  "artboards": [
+    {
+      "file": "01-flecha-y-punto.html",
+      "title": "A · Flecha y punto",
+      "tradeoff": "Es continuidad con el icono que ya tienes y se lee bien a 16 px; es el menos sorprendente y no dice \"pick\" por sí solo.",
+      "width": 1440,
+      "height": 1100
+    },
+    {
+      "file": "02-p-con-check.html",
+      "title": "B · P con check",
+      "tradeoff": "Es el más distintivo y cuenta el nombre de un vistazo; el check es un recurso común y a 16 px la P se intuye más que se lee.",
+      "width": 1440,
+      "height": 1100
+    },
+    {
+      "file": "03-carril-y-meta.html",
+      "title": "C · Carril y meta",
+      "tradeoff": "La palabra se reconoce enseguida y el símbolo recuerda a una línea del mapa sin copiar nada del juego; como icono suelto es el más abstracto.",
+      "width": 1440,
+      "height": 1100
+    }
+  ]
+}
