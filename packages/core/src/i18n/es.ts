@@ -616,6 +616,14 @@ export const es: Record<keyof typeof en, string> = {
     "pro.col.personalDelta": "Δ pers.",
     "pro.col.vs": "vs {name}",
     "pro.col.vsLane": "vs línea",
+    "pro.col.laneScore": "Nota",
+    "pro.laneScore.help":
+        "Nota de 0 a 5 del cruce contra tu rival de línea: 2,5 es igualado, más alto le gana. Sin rival de línea elegido no hay nota.",
+    "settings.gameNames": "Nombres de objetos y runas",
+    "settings.gameNames.app": "Idioma de la app",
+    "settings.gameNames.en": "Inglés",
+    "settings.gameNames.help":
+        "Cambia cómo se muestran los objetos y las runas, y los nombres que recibe y usa el modelo.",
     "pro.col.action": "Acción",
     "pro.build": "Build",
     "pro.buildOf": "Ver build de {name}",

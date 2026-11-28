@@ -594,6 +594,14 @@ export const en = {
     "pro.col.personalDelta": "Pers. Δ",
     "pro.col.vs": "vs {name}",
     "pro.col.vsLane": "vs lane",
+    "pro.col.laneScore": "Score",
+    "pro.laneScore.help":
+        "0 to 5 score of the matchup against your lane opponent: 2.5 is even, higher beats it. No score until the lane opponent is picked.",
+    "settings.gameNames": "Item and rune names",
+    "settings.gameNames.app": "App language",
+    "settings.gameNames.en": "English",
+    "settings.gameNames.help":
+        "Changes how items and runes are shown, and the names the model receives and uses.",
     "pro.col.action": "Action",
     "pro.build": "Build",
     "pro.buildOf": "View {name} build",
