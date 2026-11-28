@@ -31,6 +31,25 @@ const input = (extra: Partial<MatchupChatInput> = {}): MatchupChatInput => ({
     ...extra,
 });
 
+test("matchup chat adds one English names instruction only for non-English answers", () => {
+    const original = buildMatchupContext(input());
+    expect(buildMatchupContext(input({ gameNamesLanguage: "en" }))).toEqual({
+        role: "system",
+        content: original.content.replace(
+            "- Answer in Spanish.\n",
+            "- Answer in Spanish.\n- Write item and rune names in English, exactly as given.\n",
+        ),
+    });
+    expect(buildMatchupContext(input({ gameNamesLanguage: "app" }))).toEqual(
+        original,
+    );
+    expect(
+        buildMatchupContext(
+            input({ responseLanguage: " English ", gameNamesLanguage: "en" }),
+        ),
+    ).toEqual(buildMatchupContext(input({ responseLanguage: " English " })));
+});
+
 const scoutedPlayers = [
     {
         team: "ally" as const,

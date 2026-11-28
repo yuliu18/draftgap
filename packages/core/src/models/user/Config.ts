@@ -2,6 +2,7 @@ import { RiskLevel } from "../../risk/risk-level";
 import { PersonalConfig } from "../../personal/personal-rating";
 
 export type StatsSite = "op.gg" | "u.gg" | "lolalytics";
+export type GameNamesLanguage = "app" | "en";
 
 export const DraftTablePlacement = {
     Bottom: "bottom",
@@ -41,6 +42,7 @@ export type DraftGapConfig = {
     unownedPlacement: DraftTablePlacement;
     showAdvancedWinrates: boolean;
     language: string;
+    gameNamesLanguage?: GameNamesLanguage;
 
     // MISC
     defaultStatsSite: StatsSite;

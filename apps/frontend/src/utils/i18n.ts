@@ -10,9 +10,12 @@ import { SummonerSpellData } from "@draftgap/core/src/models/dataset/SummonerSpe
 import { DraftGapConfig } from "@draftgap/core/src/models/user/Config";
 import {
     LocalizedGameNames,
-    STAT_SHARD_NAMES_ES,
     localizedName,
 } from "@draftgap/core/src/i18n/ddragon-names";
+import {
+    buildEntityName,
+    buildShardName,
+} from "@draftgap/core/src/i18n/game-names";
 import { SPANISH_LANGUAGE } from "@draftgap/core/src/i18n/messages";
 
 // Names loaded from Data Dragon for the current UI language (set by the
@@ -51,23 +54,19 @@ const isSpanish = (config: DraftGapConfig) =>
     config.language === SPANISH_LANGUAGE;
 
 export function itemName(item: ItemData, config: DraftGapConfig) {
-    if (!isSpanish(config)) return item.name;
-    return localizedName(gameNames()?.items, item.id, item.name);
+    return buildEntityName(config, gameNames()?.items, item.id, item.name);
 }
 
 export function runeName(rune: RuneData, config: DraftGapConfig) {
-    if (!isSpanish(config)) return rune.name;
-    return localizedName(gameNames()?.runes, rune.id, rune.name);
+    return buildEntityName(config, gameNames()?.runes, rune.id, rune.name);
 }
 
 export function runePathName(path: RunePathData, config: DraftGapConfig) {
-    if (!isSpanish(config)) return path.name;
-    return localizedName(gameNames()?.runePaths, path.id, path.name);
+    return buildEntityName(config, gameNames()?.runePaths, path.id, path.name);
 }
 
 export function statShardName(shard: StatShardData, config: DraftGapConfig) {
-    if (!isSpanish(config)) return shard.name;
-    return STAT_SHARD_NAMES_ES[shard.key] ?? shard.name;
+    return buildShardName(config, shard.key, shard.name);
 }
 
 export function summonerSpellName(

@@ -1,4 +1,6 @@
 import type { Dataset } from "../models/dataset/Dataset";
+import type { GameNamesLanguage } from "../models/user/Config";
+import { gameNamesInstructions } from "../i18n/game-names";
 import type { Role } from "../models/Role";
 import { getStats } from "../draft/utils";
 import { ChampionKit, formatChampionKit } from "./champion-kit";
@@ -60,6 +62,7 @@ export type MatchupChatInput = {
         roster: readonly MatchupScoutedPlayer[];
     };
     responseLanguage: string;
+    gameNamesLanguage?: GameNamesLanguage;
 };
 
 export type ChatMessage = {
@@ -240,6 +243,7 @@ export function buildMatchupContext(input: MatchupChatInput): ChatMessage {
         "- Never claim knowledge of hidden information (enemy summoner spells, cooldowns, jungle position, items) that is not listed here.",
         "- Keep answers concise, about 200 words, unless the player asks for more.",
         `- Answer in ${input.responseLanguage}.`,
+        ...gameNamesInstructions(input).map((line) => `- ${line}`),
         "",
         `Phase: ${input.phase}.`,
         input.phase === "champ-select"

@@ -1,3 +1,6 @@
+import type { GameNamesLanguage } from "../models/user/Config";
+import { gameNamesInstructions } from "../i18n/game-names";
+
 export type ExplainPick = { championName: string; role: string };
 
 export type ExplainOption = {
@@ -23,6 +26,7 @@ export type ExplainInput = {
     options: ExplainOption[];
     personal?: { overall: ExplainRecord; recent: ExplainRecord };
     responseLanguage: string;
+    gameNamesLanguage?: GameNamesLanguage;
     maxOptions?: number;
 };
 
@@ -87,6 +91,7 @@ export function buildExplainMessages(input: ExplainInput): ExplainMessage[] {
         "Never tell the player to pick one specific champion; the player decides.",
         "Ratings are in rating points (positive helps the draft, negative hurts); winrates are percentages.",
         `Answer in ${input.responseLanguage} in at most 150 words.`,
+        ...gameNamesInstructions(input),
     ].join("\n");
 
     const options = selectedOptions(input);

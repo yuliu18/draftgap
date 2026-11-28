@@ -33,6 +33,16 @@ export const STAT_SHARD_NAMES_ES: NameMap = {
     TenacityAndSlowResist: "Tenacidad y resistencia a ralentización",
 };
 
+export const STAT_SHARD_NAMES_EN: NameMap = {
+    HealthScaling: "Health Scaling",
+    AttackSpeed: "Attack Speed",
+    CDRScaling: "Ability Haste",
+    AdaptiveForce: "Adaptive Force",
+    Flex: "Flex",
+    Health: "Health",
+    TenacityAndSlowResist: "Tenacity and Slow Resist",
+};
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === "object" && value !== null && !Array.isArray(value);
 

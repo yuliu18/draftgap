@@ -29,6 +29,7 @@ const DEFAULT_CONFIG: DraftGapConfig = {
     unownedPlacement: "bottom",
     showAdvancedWinrates: false,
     language: "en_US",
+    gameNamesLanguage: "app",
 
     // MISC
     defaultStatsSite: "lolalytics",

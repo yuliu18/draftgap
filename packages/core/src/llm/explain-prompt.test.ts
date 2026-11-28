@@ -27,6 +27,22 @@ const input = (options: ExplainOption[], extra: Partial<ExplainInput> = {}) =>
         ...extra,
     }) satisfies ExplainInput;
 
+test("explain adds one English names instruction only for non-English answers", () => {
+    const base = input([option("Ahri")]);
+    const original = buildExplainMessages(base);
+    expect(buildExplainMessages({ ...base, gameNamesLanguage: "en" })).toEqual([
+        { role: "system", content: original[0].content + "\nWrite item and rune names in English, exactly as given." },
+        original[1],
+    ]);
+    expect(buildExplainMessages({ ...base, gameNamesLanguage: "app" })).toEqual(
+        original,
+    );
+    const english = { ...base, responseLanguage: "English" };
+    expect(buildExplainMessages({ ...english, gameNamesLanguage: "en" })).toEqual(
+        buildExplainMessages(english),
+    );
+});
+
 describe("canExplain", () => {
     test("false with zero options", () => {
         expect(canExplain(input([]))).toBe(false);

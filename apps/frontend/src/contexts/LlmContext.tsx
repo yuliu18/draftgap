@@ -191,6 +191,7 @@ function createLlmContext() {
                           recent: personalStats.recent,
                       }
                     : undefined,
+            gameNamesLanguage: config.gameNamesLanguage,
             responseLanguage: llmResponseLanguage(
                 config.llm.responseLanguage,
                 config.language,

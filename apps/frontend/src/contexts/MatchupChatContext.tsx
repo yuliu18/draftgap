@@ -452,6 +452,7 @@ function createMatchupChatContext() {
                       })
                     : undefined,
             players: phase() === "in-game" ? scouting.chatPlayers() : undefined,
+            gameNamesLanguage: config.gameNamesLanguage,
             responseLanguage: llmResponseLanguage(
                 config.llm.responseLanguage,
                 config.language,

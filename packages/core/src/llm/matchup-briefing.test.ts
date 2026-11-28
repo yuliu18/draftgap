@@ -44,6 +44,25 @@ test("optional statistics context shares only build names in the briefing instru
     );
 });
 
+test("briefing shares the English build names and the system instruction", () => {
+    const names = ["Doran's Shield", "Conqueror"];
+    const [originalSystem, originalUser] = buildMatchupBriefing(input, names);
+    const [system, user] = buildMatchupBriefing(
+        { ...input, gameNamesLanguage: "en" },
+        names,
+    );
+    expect(system.content).toEqual(
+        originalSystem.content.replace(
+            "- Answer in Spanish.\n",
+            "- Answer in Spanish.\n- Write item and rune names in English, exactly as given.\n",
+        ),
+    );
+    expect(user).toEqual(originalUser);
+    expect(user.content).toContain(
+        "Build recommended by statistics: Doran's Shield, Conqueror.",
+    );
+});
+
 test("champ-select briefing omits scouted players and empty build names", () => {
     const withPlayers: MatchupChatInput = {
         ...input,

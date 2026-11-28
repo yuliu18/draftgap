@@ -98,6 +98,8 @@ export default function SettingsDialog() {
     const [findingModels, setFindingModels] = createSignal(false);
     const [modelError, setModelError] = createSignal<string>();
     const modelListId = createUniqueId();
+    const gameNamesId = createUniqueId();
+    const gameNamesHelpId = createUniqueId();
     const customResponseLanguage = () => {
         const language = config.llm.responseLanguage;
         return language !== "Spanish" && language !== "English" ? language : "";
@@ -360,6 +362,35 @@ export default function SettingsDialog() {
             </div>
             <div>
                 <h3 class="text-3xl uppercase">{t("settings.section.ui")}</h3>
+                <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <label for={gameNamesId} class="text-lg uppercase">
+                            {t("settings.gameNames")}
+                        </label>
+                        <p id={gameNamesHelpId} class="text-sm text-pg-mu">
+                            {t("settings.gameNames.help")}
+                        </p>
+                    </div>
+                    <select
+                        id={gameNamesId}
+                        class={inputClass}
+                        aria-describedby={gameNamesHelpId}
+                        value={
+                            config.gameNamesLanguage === "en" ? "en" : "app"
+                        }
+                        onChange={(e) =>
+                            setConfig(
+                                "gameNamesLanguage",
+                                e.currentTarget.value === "en" ? "en" : "app",
+                            )
+                        }
+                    >
+                        <option value="app">
+                            {t("settings.gameNames.app")}
+                        </option>
+                        <option value="en">{t("settings.gameNames.en")}</option>
+                    </select>
+                </div>
                 <div class="flex space-x-8 items-center justify-between mt-2">
                     <span class="text-lg uppercase">
                         {t("settings.favouritesTop")}
