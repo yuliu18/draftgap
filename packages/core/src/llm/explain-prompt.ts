@@ -131,6 +131,45 @@ export class ModelContentError extends Error {
     }
 }
 
+function splitThinking(text: string) {
+    const openings: number[] = [];
+    const blocks: { start: number; end: number }[] = [];
+    let answerStart = 0;
+    for (const tag of text.matchAll(/<\/?think\s*>/gi)) {
+        if (tag[0][1] !== "/") {
+            openings.push(tag.index);
+        } else {
+            const end = tag.index + tag[0].length;
+            const start = openings.pop();
+            if (start === undefined) {
+                // Some chat templates open the reasoning block before generation.
+                answerStart = end;
+                blocks.length = 0;
+            } else {
+                blocks.push({ start, end });
+            }
+        }
+    }
+
+    const leadingTag = answerStart + text.slice(answerStart).search(/\S|$/);
+    if (openings[0] === leadingTag) return { answer: "", thinking: true };
+
+    // Walk completed blocks from the end, skipping nested blocks already removed.
+    const parts: string[] = [];
+    let end = text.length;
+    for (let i = blocks.length - 1; i >= 0; i--) {
+        const block = blocks[i];
+        if (block.end > end) continue;
+        parts.push(text.slice(block.end, end));
+        end = block.start;
+    }
+    parts.push(text.slice(answerStart, end));
+    return {
+        answer: parts.reverse().join("").trim(),
+        thinking: answerStart > 0 || blocks.length > 0,
+    };
+}
+
 export function extractExplanation(response: unknown): string {
     if (typeof response !== "object" || response === null) {
         throw new Error(
@@ -177,17 +216,14 @@ export function extractExplanation(response: unknown): string {
                     )
                     .join("")
               : "";
-    const answer = text
-        .replace(/<think\s*>[\s\S]*?(?:<\/think\s*>|$)/gi, "")
-        .trim();
+    const { answer, thinking } = splitThinking(text);
     if (answer) return answer;
 
     const reasoning = [message?.reasoning_content, message?.reasoning].some(
-        (value) =>
-            typeof value === "string" ? value.trim() !== "" : value != null,
+        (value) => typeof value === "string" && value.trim() !== "",
     );
     throw new ModelContentError(
-        finish_reason === "length" || reasoning || /<think\s*>/i.test(text)
+        finish_reason === "length" || reasoning || thinking
             ? "truncated"
             : "empty",
     );

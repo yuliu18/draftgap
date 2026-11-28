@@ -126,6 +126,8 @@ export const es: Record<keyof typeof en, string> = {
     "matchupChat.chooseAlly": "Tu campeón",
     "matchupChat.automaticAlly": "Automático",
     "matchupChat.loadingKits": "Cargando las habilidades de los campeones…",
+    "matchupChat.kitsUnavailable":
+        "No se pudieron cargar todas las habilidades de los campeones. Puedes pedir un resumen con los datos disponibles.",
     "matchupChat.error": "No se pudo generar la respuesta: {error}",
     "matchupChat.disclaimer":
         "Las respuestas las genera el modelo configurado y pueden ser incorrectas.",

@@ -158,6 +158,53 @@ describe("extractExplanation", () => {
     test("returns trimmed content", () => {
         expect(extractExplanation(ok("  hola \n"))).toBe("hola");
     });
+    test("discards everything through the last orphan closing tag", () => {
+        expect(extractExplanation(ok("reason only</think>Final answer"))).toBe(
+            "Final answer",
+        );
+        expect(
+            extractExplanation(
+                ok("one</think><think>two</think>three</think>Final answer"),
+            ),
+        ).toBe("Final answer");
+    });
+    test("preserves plain answers and literal opening tags", () => {
+        expect(extractExplanation(ok("hola"))).toBe("hola");
+        expect(extractExplanation(ok("\n\nLine1\n  Line2  \n"))).toBe(
+            "Line1\n  Line2",
+        );
+        expect(extractExplanation(ok("texto con <thinking> etiqueta"))).toBe(
+            "texto con <thinking> etiqueta",
+        );
+        expect(extractExplanation(ok("Use <think> tags to reason."))).toBe(
+            "Use <think> tags to reason.",
+        );
+    });
+    test("an empty thinking block does not hide the answer", () => {
+        expect(extractExplanation(ok("<think>\n</think>\n\nRespuesta"))).toBe(
+            "Respuesta",
+        );
+    });
+    test("reasoning-only and leading unfinished blocks are truncated", () => {
+        for (const content of [
+            "<think>private</think>",
+            "private</think>",
+            "  <think> unfinished",
+        ]) {
+            expect(() => extractExplanation(ok(content))).toThrow(
+                "The response content is truncated.",
+            );
+        }
+    });
+    for (const reasoning of [false, {}]) {
+        test(`non-string reasoning (${JSON.stringify(reasoning)}) is empty`, () => {
+            expect(() =>
+                extractExplanation({
+                    choices: [{ message: { content: "", reasoning } }],
+                }),
+            ).toThrow("The response content is empty.");
+        });
+    }
     test("reads text parts and strips reasoning even across parts", () => {
         expect(
             extractExplanation(

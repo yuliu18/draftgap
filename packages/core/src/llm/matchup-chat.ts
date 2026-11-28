@@ -340,25 +340,33 @@ export function toChatMessages(
         }
     }
 
-    let start = history.length;
+    const turns: ChatTurn[] = [];
     let chars = 0;
     for (let i = history.length - 1; i >= 0; i--) {
         const required = i >= latestUser && latestUser !== -1;
-        const size = history[i].content.length;
-        const kept = history.length - i;
-        if (!required && (kept > maxTurns || chars + size > maxChars)) break;
-        chars += size;
-        start = i;
+        let turn = history[i];
+        if (turn.role === "assistant" && turn.content.length > maxChars) {
+            // Leave budget for its question so the history can still start with a user.
+            const question = history[i - 1];
+            const reserved =
+                question?.role === "user" ? question.content.length : 0;
+            const available = maxChars - chars - reserved;
+            if (available <= 0) {
+                if (required) continue;
+                break;
+            }
+            turn = { ...turn, content: turn.content.slice(0, available) };
+        }
+        const total = chars + turn.content.length;
+        if (!required && (turns.length >= maxTurns || total > maxChars)) break;
+        chars = total;
+        turns.push(turn);
     }
-    while (
-        start < latestUser &&
-        start < history.length &&
-        history[start].role === "assistant"
-    ) {
-        start++;
+    while (latestUser !== -1 && turns.at(-1)?.role === "assistant") {
+        turns.pop();
     }
 
-    return [context, ...history.slice(start)];
+    return [context, ...turns.reverse()];
 }
 
 /** Message keys only; the UI adds the texts to its catalogs. */

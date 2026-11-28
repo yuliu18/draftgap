@@ -7,6 +7,7 @@ import {
     on,
     onCleanup,
     onMount,
+    untrack,
 } from "solid-js";
 import { MessageKey } from "@draftgap/core/src/i18n/messages";
 import { Role } from "@draftgap/core/src/models/Role";
@@ -43,6 +44,7 @@ export function MatchupChatPanel(props: {
     const [text, setText] = createSignal("");
     const { recommendedBuild } = useBuild();
     const [pageVisible, setPageVisible] = createSignal(!document.hidden);
+    const [panelVisible, setPanelVisible] = createSignal(false);
     let panel: HTMLElement | undefined;
     let configNotice: HTMLParagraphElement | undefined;
     const blocked = () => !chat.isReady() || chat.kitsLoading();
@@ -115,25 +117,35 @@ export function MatchupChatPanel(props: {
     onMount(() => {
         const updateVisibility = () => setPageVisible(!document.hidden);
         document.addEventListener("visibilitychange", updateVisibility);
-        onCleanup(() =>
-            document.removeEventListener("visibilitychange", updateVisibility),
-        );
+        const observer = new IntersectionObserver((entries) => {
+            setPanelVisible(entries.at(-1)?.isIntersecting ?? false);
+        });
+        if (panel) observer.observe(panel);
+        onCleanup(() => {
+            observer.disconnect();
+            document.removeEventListener("visibilitychange", updateVisibility);
+        });
     });
     createEffect(
         on(
-            () => (pageVisible() ? chat.autoBriefingKey() : undefined),
+            () =>
+                pageVisible() && panelVisible()
+                    ? chat.autoBriefingKey()
+                    : undefined,
             (key) => {
                 if (!key) return;
                 const timer = window.setTimeout(() => {
                     if (
                         document.hidden ||
+                        !untrack(panelVisible) ||
+                        untrack(chat.autoBriefingKey) !== key ||
                         !panel?.getClientRects().length ||
                         panel.checkVisibility?.({
                             checkVisibilityCSS: true,
                         }) === false
                     )
                         return;
-                    void chat.generateBriefing(buildNames());
+                    void chat.generateBriefing(buildNames(), "automatic");
                 }, 2000);
                 onCleanup(() => window.clearTimeout(timer));
             },
@@ -288,26 +300,32 @@ export function MatchupChatPanel(props: {
                 </Show>
                 <Show when={chat.briefingError()}>
                     {(error) => (
-                        <div>
-                            <p role="alert" class="text-pg-neg">
-                                {t("matchupChat.briefingError", {
-                                    error: error(),
-                                })}
-                            </p>
-                            <ProButton
-                                type="button"
-                                disabled={!chat.briefingReady() || chat.busy()}
-                                onClick={() =>
-                                    void chat.generateBriefing(
-                                        buildNames(),
-                                        true,
-                                    )
-                                }
-                            >
-                                {t("matchupChat.generateBriefing")}
-                            </ProButton>
-                        </div>
+                        <p role="alert" class="text-pg-neg">
+                            {t("matchupChat.briefingError", { error: error() })}
+                        </p>
                     )}
+                </Show>
+                <Show
+                    when={
+                        chat.isReady() &&
+                        chat.isConfigured() &&
+                        chat.kitsUnavailable()
+                    }
+                >
+                    <p role="status" class="text-pg-mu">
+                        {t("matchupChat.kitsUnavailable")}
+                    </p>
+                </Show>
+                <Show when={chat.manualBriefingReady()}>
+                    <ProButton
+                        type="button"
+                        class="self-start"
+                        onClick={() =>
+                            void chat.generateBriefing(buildNames(), "manual")
+                        }
+                    >
+                        {t("matchupChat.generateBriefing")}
+                    </ProButton>
                 </Show>
             </div>
             <form

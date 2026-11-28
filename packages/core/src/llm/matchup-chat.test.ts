@@ -3,6 +3,7 @@ import {
     MatchupChatInput,
     appendTurn,
     buildMatchupContext,
+    completeChatExchange,
     matchupStatsFor,
     suggestedQuestions,
     toChatMessages,
@@ -325,6 +326,22 @@ describe("history", () => {
         expect(kept.length).toBe(3);
         expect(kept[kept.length - 1].content).toBe(history[8].content);
         expect(kept[0].role).toBe("user");
+    });
+
+    test("truncates an oversized assistant turn to fit with its question and the follow-up", () => {
+        const answer = "a".repeat(6001);
+        const history = appendTurn(
+            completeChatExchange([], "Briefing?", answer),
+            "user",
+            "Follow-up?",
+        );
+        expect(toChatMessages(context, history)).toEqual([
+            context,
+            history[0],
+            { role: "assistant", content: answer.slice(0, 6000 - 9 - 10) },
+            history[2],
+        ]);
+        expect(history[1].content).toBe(answer);
     });
 
     test("never drops the latest user message, even over budget", () => {

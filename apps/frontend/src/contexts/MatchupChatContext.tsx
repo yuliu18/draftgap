@@ -218,17 +218,18 @@ function createMatchupChatContext() {
     const kitsLoading = () => myKit.loading() || opponentKit.loading();
 
     const briefingReady = () =>
-        isReady() &&
-        isConfigured() &&
+        isReady() && isConfigured() && !kitsLoading() && !busy();
+    const kitsUnavailable = () =>
         !kitsLoading() &&
-        myKit.value() !== undefined &&
-        opponentKit.value() !== undefined;
+        (myKit.value() === undefined || opponentKit.value() === undefined);
+    const newBriefing = () => !briefing() && history().length === 0;
+    const manualBriefingReady = () =>
+        briefingReady() && (newBriefing() || briefing()?.status === "failed");
     const autoBriefingKey = () =>
         config.llm.autoBriefing !== false &&
         briefingReady() &&
-        !busy() &&
-        !briefing() &&
-        history().length === 0 &&
+        !kitsUnavailable() &&
+        newBriefing() &&
         !failedQuestion()
             ? matchupKey()
             : undefined;
@@ -359,14 +360,16 @@ function createMatchupChatContext() {
         }
     }
 
-    async function generateBriefing(names: readonly string[], retry = false) {
+    async function generateBriefing(
+        names: readonly string[],
+        mode: "automatic" | "manual",
+    ) {
         const key = matchupKey();
         if (
             !key ||
-            busy() ||
-            (retry
-                ? !briefingReady() || briefing()?.status !== "failed"
-                : autoBriefingKey() !== key)
+            (mode === "automatic"
+                ? autoBriefingKey() !== key
+                : !manualBriefingReady())
         )
             return;
         const input = buildInput();
@@ -412,7 +415,8 @@ function createMatchupChatContext() {
         questionError,
         briefing,
         briefingError,
-        briefingReady,
+        manualBriefingReady,
+        kitsUnavailable,
         autoBriefingKey,
         generateBriefing,
         send,

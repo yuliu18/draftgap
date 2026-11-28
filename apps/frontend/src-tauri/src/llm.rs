@@ -11,7 +11,8 @@ use url::{Host, Url};
 
 const KEY_SERVICE: &str = "com.draftgap.personal";
 const KEY_ACCOUNT: &str = "llm-api-key";
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+const CHAT_TIMEOUT: Duration = Duration::from_secs(180);
+const MODELS_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_ERROR_BODY_CHARS: usize = 300;
 
 /// `keyring` 4 with its default `v1` feature registers the platform credential
@@ -217,11 +218,11 @@ fn chat_key(
     resolve_key(stored.as_deref(), base_url)
 }
 
-fn request_context(base_url: &str) -> Result<(Client, Option<String>), String> {
+fn request_context(base_url: &str, timeout: Duration) -> Result<(Client, Option<String>), String> {
     let key = chat_key(base_url, read_secret)?;
     // The League client in main.rs accepts invalid certificates; keep the default TLS checks here.
     let client = Client::builder()
-        .timeout(REQUEST_TIMEOUT)
+        .timeout(timeout)
         // A redirect could lead to a host the URL check never saw.
         .redirect(reqwest::redirect::Policy::none())
         .build()
@@ -264,7 +265,7 @@ fn parse_response(status: StatusCode, body: &str, key: Option<&str>) -> Result<V
 #[tauri::command]
 pub async fn llm_chat(base_url: String, model: String, messages: Value) -> Result<Value, String> {
     let endpoint = chat_completions_url(&base_url)?;
-    let (client, key) = request_context(&base_url)?;
+    let (client, key) = request_context(&base_url, CHAT_TIMEOUT)?;
     let request = client.post(endpoint).json(&json!({
         "model": model,
         "messages": messages,
@@ -278,7 +279,7 @@ pub async fn llm_chat(base_url: String, model: String, messages: Value) -> Resul
 #[tauri::command]
 pub async fn llm_list_models(base_url: String) -> Result<Vec<String>, String> {
     let endpoint = models_url(&base_url)?;
-    let (client, key) = request_context(&base_url)?;
+    let (client, key) = request_context(&base_url, MODELS_TIMEOUT)?;
     let body = send_json(client.get(endpoint), key.as_deref()).await?;
     Ok(model_ids(&body))
 }
