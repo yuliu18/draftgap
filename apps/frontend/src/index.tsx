@@ -16,6 +16,7 @@ import { DraftViewProvider } from "./contexts/DraftViewContext";
 import { UserProvider } from "./contexts/UserContext";
 import { PersonalProvider } from "./contexts/PersonalContext";
 import { MatchupChatProvider } from "./contexts/MatchupChatContext";
+import { MatchupBriefingDialog } from "./components/match/MatchupBriefingDialog";
 import { LlmProvider } from "./contexts/LlmContext";
 import { DraftSuggestionsProvider } from "./contexts/DraftSuggestionsContext";
 import { DraftAnalysisProvider } from "./contexts/DraftAnalysisContext";
@@ -54,6 +55,7 @@ render(
                                                             <BuildProvider>
                                                                 <LolClientProvider>
                                                                     <App />
+                                                                    <MatchupBriefingDialog />
                                                                     <Toaster
                                                                         position="bottom-right"
                                                                         toastOptions={{

@@ -31,6 +31,10 @@ import {
 } from "@draftgap/core/src/llm/matchup-chat";
 import { buildMatchupBriefing } from "@draftgap/core/src/llm/matchup-briefing";
 import {
+    type BriefingPopup,
+    enqueueBriefingPopup,
+} from "@draftgap/core/src/llm/briefing-popup";
+import {
     briefingStabilityDelay,
     carryMatchupHistory,
     forgetBriefingAttempt,
@@ -100,6 +104,12 @@ function createMatchupChatContext() {
         | { status: "loading" | "done" }
         | { status: "failed"; error: unknown };
     const [briefings, setBriefings] = createSignal(new Map<string, Briefing>());
+    const [briefingPopups, setBriefingPopups] = createSignal<
+        readonly BriefingPopup[]
+    >([]);
+    const briefingPopup = () => briefingPopups()[0];
+    const dismissBriefingPopup = () =>
+        setBriefingPopups((queue) => queue.slice(1));
     const [pending, setPending] = createSignal<{
         key: string;
         question?: string;
@@ -533,6 +543,23 @@ function createMatchupChatContext() {
                 ...(histories().get(key) ?? emptyHistory),
             ]);
             setBriefing({ status: "done" });
+            // Publish only on request completion, not when chat state is carried
+            // from champ select to the in-game key or read by another screen.
+            setBriefingPopups((queue) =>
+                enqueueBriefingPopup(
+                    queue,
+                    {
+                        me: input.me.championName,
+                        opponent: input.opponent.championName,
+                        text: answer,
+                    },
+                    {
+                        desktop: isDesktop,
+                        configured: isConfigured(),
+                        setting: config.llm.autoBriefing,
+                    },
+                ),
+            );
         } catch (error) {
             setBriefing({ status: "failed", error });
         } finally {
@@ -590,6 +617,8 @@ function createMatchupChatContext() {
         question,
         questionError,
         briefing,
+        briefingPopup,
+        dismissBriefingPopup,
         briefingError,
         manualBriefingReady,
         kitsUnavailable,
