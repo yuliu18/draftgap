@@ -620,6 +620,8 @@ export const es: Record<keyof typeof en, string> = {
     "pro.col.rank": "#",
     "pro.col.champion": "Campeón",
     "pro.col.wr": "WR",
+    "pro.topPicks.title": "Mejores picks",
+    "pro.topPicks.noLaneOpponent": "Sin rival de línea",
     "pro.col.personal": "Personal",
     "pro.col.personalDelta": "Δ pers.",
     "pro.col.vs": "vs {name}",

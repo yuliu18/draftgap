@@ -598,6 +598,8 @@ export const en = {
     "pro.col.rank": "#",
     "pro.col.champion": "Champion",
     "pro.col.wr": "WR",
+    "pro.topPicks.title": "Best picks",
+    "pro.topPicks.noLaneOpponent": "No lane opponent yet",
     "pro.col.personal": "Personal",
     "pro.col.personalDelta": "Pers. Δ",
     "pro.col.vs": "vs {name}",

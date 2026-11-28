@@ -3,17 +3,14 @@ import {
     createSolidTable,
     getCoreRowModel,
     getSortedRowModel,
-    Row,
     SortingState,
 } from "@tanstack/solid-table";
 import { useDraft } from "../../contexts/DraftContext";
 import { useI18n } from "../../contexts/I18nContext";
 import { Role } from "@draftgap/core/src/models/Role";
 import { Suggestion } from "@draftgap/core/src/draft/suggestions";
-import {
-    laneScore,
-    laneScoreVerdict,
-} from "@draftgap/core/src/draft/lane-score";
+import { laneScore } from "@draftgap/core/src/draft/lane-score";
+import { topPicks } from "@draftgap/core/src/draft/top-picks";
 import { ratingToWinrate } from "@draftgap/core/src/rating/ratings";
 import { PersonalizedSuggestion } from "@draftgap/core/src/personal/personalize";
 import { tooltip } from "../../directives/tooltip";
@@ -46,12 +43,9 @@ import { championMatchesSearch } from "../../utils/search";
 import { focusSearch } from "./Search";
 import { championName, championSortName } from "../../utils/i18n";
 import { getLaneMatchup } from "../../utils/lane-matchup";
-import {
-    formatNumber,
-    formatPercent,
-    formatSigned,
-    signClass,
-} from "../../utils/format";
+import { formatPercent, formatSigned, signClass } from "../../utils/format";
+import { LaneScoreBadge } from "./LaneScoreBadge";
+import { TopPicks } from "./TopPicks";
 import { useOpenBuild } from "../../hooks/useOpenBuild";
 import { createTableKeyboardNavigation } from "../../hooks/createTableKeyboardNavigation";
 import { ChampionContextMenuContent } from "./ChampionContextMenu";
@@ -270,6 +264,60 @@ export default function DraftTable() {
         return champion ? championName(champion, config) : undefined;
     });
 
+    const winrateRating = (suggestion: Suggestion) =>
+        (suggestion as Partial<PersonalizedSuggestion>).personalRating ??
+        suggestion.draftResult.totalRating;
+
+    const formatWinrate = (rating: number) =>
+        formatPercent(ratingToWinrate(rating), 1, localeTag());
+
+    function pickActions(suggestion: Suggestion) {
+        const name = () =>
+            championName(
+                dataset()!.championData[suggestion.championKey],
+                config,
+            );
+        return (
+            <>
+                <ProButton
+                    size="sm"
+                    aria-label={t("pro.buildOf", { name: name() })}
+                    onClick={(e: MouseEvent) => {
+                        e.stopPropagation();
+                        openBuild(suggestion.championKey, suggestion.role);
+                    }}
+                >
+                    {t("pro.build")}
+                </ProButton>
+                <Show
+                    when={isDesktop && !config.disableLeagueClientIntegration}
+                >
+                    <button
+                        type="button"
+                        class="shrink-0 rounded p-0.5 text-pg-mu hover:text-pg-tx aria-disabled:opacity-40"
+                        aria-label={t("draft.hover.label")}
+                        title={t("draft.hover.label")}
+                        aria-disabled={hoverPending()}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter") e.stopPropagation();
+                        }}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            void hoverChampion(
+                                suggestion.championKey,
+                                name(),
+                                "pick",
+                                t,
+                            );
+                        }}
+                    >
+                        <Icon path={cursorArrowRays} class="size-4" />
+                    </button>
+                </Show>
+            </>
+        );
+    }
+
     const columns: () => ColumnDef<Suggestion>[] = () => [
         {
             id: "rank",
@@ -409,16 +457,10 @@ export default function DraftTable() {
         {
             id: "winrate",
             header: () => t("pro.col.wr"),
-            accessorFn: (suggestion) =>
-                (suggestion as Partial<PersonalizedSuggestion>)
-                    .personalRating ?? suggestion.draftResult.totalRating,
+            accessorFn: winrateRating,
             cell: (info) => (
                 <span class="font-semibold">
-                    {formatPercent(
-                        ratingToWinrate(info.getValue<number>()),
-                        1,
-                        localeTag(),
-                    )}
+                    {formatWinrate(info.getValue<number>())}
                 </span>
             ),
             meta: { align: "right" },
@@ -531,44 +573,16 @@ export default function DraftTable() {
                 </span>
             ),
             accessorFn: (suggestion) => scoreFor(suggestion) ?? -Infinity,
-            cell: (info) => {
-                const score = () => scoreFor(info.row.original);
-                const verdict = () => laneScoreVerdict(score());
-                return (
-                    <Show
-                        when={verdict()}
-                        fallback={<span class="text-pg-dim">—</span>}
-                    >
-                        {(v) => (
-                            <span
-                                class="inline-flex w-[52px] flex-col items-center gap-0.5 rounded-md border py-1 leading-none"
-                                classList={{
-                                    "border-pg-pos/40 bg-pg-pos/10 text-pg-pos":
-                                        v() === "win",
-                                    "border-pg-ln2 bg-pg-s2 text-pg-mu":
-                                        v() === "even",
-                                    "border-pg-neg/40 bg-pg-neg/10 text-pg-neg":
-                                        v() === "lose",
-                                }}
-                            >
-                                <span class="text-[14px] font-bold tabular-nums">
-                                    {formatNumber(score()!, 1, localeTag())}
-                                </span>
-                                <span class="text-[9px] font-semibold uppercase tracking-wide">
-                                    {t(`pro.laneScore.${v()}`)}
-                                </span>
-                            </span>
-                        )}
-                    </Show>
-                );
-            },
+            cell: (info) => (
+                <LaneScoreBadge score={scoreFor(info.row.original)} />
+            ),
             meta: { align: "right", headerClass: "w-16" },
         },
         {
             id: "actions",
             header: () => <span class="sr-only">{t("pro.col.action")}</span>,
             cell: (info) => (
-                <span class="flex items-center justify-end gap-2">
+                <span class="flex items-center justify-end gap-1">
                     <button
                         type="button"
                         aria-label={t("draft.preview")}
@@ -583,57 +597,7 @@ export default function DraftTable() {
                     >
                         <Icon path={informationCircle} class="size-4" />
                     </button>
-                    <ProButton
-                        size="sm"
-                        aria-label={t("pro.buildOf", {
-                            name: championName(
-                                dataset()!.championData[
-                                    info.row.original.championKey
-                                ],
-                                config,
-                            ),
-                        })}
-                        onClick={(e: MouseEvent) => {
-                            e.stopPropagation();
-                            openBuild(
-                                info.row.original.championKey,
-                                info.row.original.role,
-                            );
-                        }}
-                    >
-                        {t("pro.build")}
-                    </ProButton>
-                    <Show
-                        when={
-                            isDesktop && !config.disableLeagueClientIntegration
-                        }
-                    >
-                        <button
-                            type="button"
-                            class="shrink-0 rounded p-0.5 text-pg-mu hover:text-pg-tx aria-disabled:opacity-40"
-                            aria-label={t("draft.hover.label")}
-                            title={t("draft.hover.label")}
-                            aria-disabled={hoverPending()}
-                            onKeyDown={(e) => {
-                                if (e.key === "Enter") e.stopPropagation();
-                            }}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                const key = info.row.original.championKey;
-                                void hoverChampion(
-                                    key,
-                                    championName(
-                                        dataset()!.championData[key],
-                                        config,
-                                    ),
-                                    "pick",
-                                    t,
-                                );
-                            }}
-                        >
-                            <Icon path={cursorArrowRays} class="size-4" />
-                        </button>
-                    </Show>
+                    {pickActions(info.row.original)}
                 </span>
             ),
             meta: { align: "right" },
@@ -659,7 +623,7 @@ export default function DraftTable() {
         getSortedRowModel: getSortedRowModel(),
     });
 
-    function pick(row: Row<Suggestion>, e: MouseEvent | KeyboardEvent) {
+    function pick(suggestion: Suggestion, keyboard: boolean) {
         if (!selection.team) {
             createMustSelectToast(t);
             return;
@@ -668,32 +632,49 @@ export default function DraftTable() {
         pickChampion(
             selection.team,
             selection.index,
-            row.original.championKey,
-            row.original.role,
+            suggestion.championKey,
+            suggestion.role,
         );
 
-        if (e instanceof KeyboardEvent) {
+        if (keyboard) {
             focusSearch();
         }
     }
 
     createTableKeyboardNavigation("draft-table", (team) => select(team));
 
-    // Rows in the order they are displayed (filters and sorting applied),
-    // shared with the panels around the table.
-    createEffect(() =>
-        setDisplayedSuggestions(
-            table.getRowModel().rows.map((row) => row.original),
+    // Rows in displayed order, with the table's filters and sorting applied.
+    const displayedSuggestions = createMemo(() =>
+        table.getRowModel().rows.map((row) => row.original),
+    );
+    const bestPicks = createMemo(() =>
+        topPicks(
+            displayedSuggestions().map((suggestion) => ({
+                suggestion,
+                score: scoreFor(suggestion),
+            })),
+            (pick) => pick.score,
         ),
     );
+    createEffect(() => setDisplayedSuggestions(displayedSuggestions()));
     onCleanup(() => setDisplayedSuggestions([]));
 
     return (
         <>
+            <TopPicks
+                picks={bestPicks()}
+                winrate={(suggestion) =>
+                    formatWinrate(winrateRating(suggestion))
+                }
+                onPick={pick}
+                actions={pickActions}
+            />
             <Table
                 variant="pro"
                 table={table}
-                onClickRow={pick}
+                onClickRow={(row, e) =>
+                    pick(row.original, e instanceof KeyboardEvent)
+                }
                 rowClassName={(r) =>
                     isSelectedChampion(r.original)
                         ? "bg-pg-acb!"
