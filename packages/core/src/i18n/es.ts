@@ -57,7 +57,11 @@ export const es: Record<keyof typeof en, string> = {
     "explain.busy": "Consultando al modelo...",
     "explain.disclaimer":
         "Generado por un modelo de lenguaje a partir de los números de la tabla. Son opciones para comparar, no una instrucción: tú decides la elección.",
-    "match.title": "Jugadores · Clasificatoria en solitario",
+    "match.title": "Jugadores",
+    "match.queue.solo": "Jugadores · Clasificatoria en solitario/dúo",
+    "match.queue.flex": "Jugadores · Clasificatoria flexible",
+    "match.queue.short.solo": "solo/dúo",
+    "match.queue.short.flex": "flex",
     "match.desktop":
         "Para ver los datos de la partida, necesitas la aplicación de escritorio.",
     "match.beforeGame":
@@ -496,6 +500,15 @@ export const es: Record<keyof typeof en, string> = {
     "build.import.error.generic": "El cliente rechazó la importación.",
     "analyzer.open": "Analizador de cuenta",
     "analyzer.title": "Analizador de cuenta",
+    "analyzer.queue.label": "Cola",
+    "analyzer.queue.all": "Todas",
+    "analyzer.queue.solo": "Solo-dúo",
+    "analyzer.queue.flex": "Flexible",
+    "analyzer.queue.missing":
+        "Partidas sin cola registrada (solo en Todas): {count}.",
+    "build.recommended.tier": "Estadísticas de {tier} (sin filtro por cola).",
+    "build.recommended.tierFallback":
+        "Estadísticas de {tier}: menos de 500 partidas en tu rango.",
     "analyzer.empty":
         "Ninguna partida tiene datos de rendimiento todavía. Sincronice el historial desde el cliente (Ajustes > Personal) para rellenarlo: las partidas antiguas se completan en la siguiente sincronización.",
     "analyzer.partial":

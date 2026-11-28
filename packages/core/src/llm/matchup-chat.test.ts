@@ -34,7 +34,9 @@ const scoutedPlayers = [
     {
         team: "ally" as const,
         championName: "Jinx",
-        solo: { status: "unranked" as const },
+        gameQueue: "solo" as const,
+        rankQueue: "solo" as const,
+        rank: { status: "unranked" as const },
         summonerName: "PrivateSummonerName",
         riotId: "PrivateRiotName#TAG",
         puuid: "private-player-uuid",
@@ -43,7 +45,9 @@ const scoutedPlayers = [
         team: "enemy" as const,
         laneOpponent: true,
         championName: "Ahri",
-        solo: {
+        gameQueue: "solo" as const,
+        rankQueue: "solo" as const,
+        rank: {
             status: "ranked" as const,
             tier: "GOLD",
             division: "II",
@@ -54,12 +58,16 @@ const scoutedPlayers = [
     {
         team: "enemy" as const,
         championName: "Lee Sin",
-        solo: { status: "unknown" as const },
+        gameQueue: "solo" as const,
+        rankQueue: "solo" as const,
+        rank: { status: "unknown" as const },
     },
     {
         team: "ally" as const,
         championName: "Veigar",
-        solo: { status: "ranked" as const, tier: "MASTER" },
+        gameQueue: "solo" as const,
+        rankQueue: "solo" as const,
+        rank: { status: "ranked" as const, tier: "MASTER" },
         recent: { games: 2, wins: 0, topChampions: [] },
     },
 ];
@@ -82,16 +90,16 @@ describe("buildMatchupContext", () => {
         const { role, content } = buildMatchupContext(withPlayers());
         expect(role).toBe("system");
         expect(scoutingLines(content)).toEqual([
-            "- Enemy (lane opponent): Ahri | Solo: GOLD II 0 LP | Recent: 2W-1L in 3 games (66.7%), KDA 3.3 | Mains: Ahri, Lux",
-            "- Ally: Jinx | Solo: unranked | Recent: unavailable",
-            "- Enemy: Lee Sin | Solo: unknown | Recent: unavailable",
-            "- Ally: Veigar | Solo: MASTER | Recent: 0W-2L in 2 games (0.0%)",
+            "- Enemy (lane opponent): Ahri | Rank: GOLD II 0 LP | Recent: 2W-1L in 3 games (66.7%), KDA 3.3 | Mains: Ahri, Lux",
+            "- Ally: Jinx | Rank: unranked | Recent: unavailable",
+            "- Enemy: Lee Sin | Rank: unknown | Recent: unavailable",
+            "- Ally: Veigar | Rank: MASTER | Recent: 0W-2L in 2 games (0.0%)",
         ]);
     });
 
     test("does not send summoner names, Riot IDs, or puuids", () => {
         const { content } = buildMatchupContext(withPlayers());
-        expect(content).toContain("- Ally: Jinx | Solo: unranked");
+        expect(content).toContain("- Ally: Jinx | Rank: unranked");
         expect(content).not.toMatch(
             /PrivateSummonerName|PrivateRiotName|#TAG|private-player-uuid/,
         );

@@ -8,6 +8,11 @@ import {
     RankInfo,
     ScoutedPlayer,
 } from "@draftgap/core/src/scouting/scouting-snapshot";
+import {
+    rankForGame,
+    rankedQueueFor,
+    type RankedQueue,
+} from "@draftgap/core/src/scouting/game-queue";
 import { displayNameByRole } from "@draftgap/core/src/models/Role";
 import { MessageKey } from "@draftgap/core/src/i18n/messages";
 import {
@@ -56,13 +61,13 @@ function rankDisplay(rank: RankInfo, t: ReturnType<typeof useI18n>["t"]) {
     };
 }
 
-function PlayerRank(props: { player: ScoutedPlayer }) {
+function PlayerRank(props: { player: ScoutedPlayer; queue: RankedQueue }) {
     const { t } = useI18n();
-    const solo = () => rankDisplay(props.player.solo, t);
-    const flex = () => rankDisplay(props.player.flex, t);
+    const selected = () => rankForGame(props.player, props.queue);
+    const display = () => rankDisplay(selected().rank, t);
     return (
         <div class="flex items-center gap-2">
-            <Show when={solo()?.emblem}>
+            <Show when={display()?.emblem}>
                 {(url) => (
                     <span class="grid size-8 shrink-0 place-items-center overflow-hidden">
                         <img
@@ -75,16 +80,16 @@ function PlayerRank(props: { player: ScoutedPlayer }) {
             </Show>
             <div>
                 <div class="font-semibold">
-                    {solo()?.label ??
+                    {display()?.label ??
                         t(
-                            props.player.solo.status === "unranked"
+                            selected().rank.status === "unranked"
                                 ? "match.unranked"
                                 : props.player.rankedFailed &&
                                     props.player.matchesFailed
                                   ? "match.hidden"
                                   : "match.noData",
                         )}
-                    <Show when={solo()?.points}>
+                    <Show when={display()?.points}>
                         {(points) => (
                             <span class="ml-1 whitespace-nowrap text-[11px] font-normal text-pg-dim">
                                 · {points()}
@@ -92,13 +97,10 @@ function PlayerRank(props: { player: ScoutedPlayer }) {
                         )}
                     </Show>
                 </div>
-                <Show when={flex()}>
-                    {(rank) => (
-                        <div class="text-[11px] text-pg-dim">
-                            Flex · {rank().label}
-                            {rank().points && ` · ${rank().points}`}
-                        </div>
-                    )}
+                <Show when={selected().queue !== props.queue}>
+                    <span class="text-[11px] text-pg-dim">
+                        {t(`match.queue.short.${selected().queue}`)}
+                    </span>
                 </Show>
             </div>
         </div>
@@ -131,6 +133,23 @@ export function MatchScreen() {
     const snapshot = () => {
         const value = current()?.snapshot;
         return value?.status === "available" ? value : undefined;
+    };
+    const queue = () => rankedQueueFor(snapshot()?.queueId);
+    const title = () =>
+        snapshot() ? t(`match.queue.${queue()}`) : t("match.title");
+    const selectedRank = (player: ScoutedPlayer) =>
+        rankForGame(player, queue()).rank;
+    const shownRank = (player: ScoutedPlayer) =>
+        rankDisplay(selectedRank(player), t);
+    const fallbackLabel = (player: ScoutedPlayer) => {
+        const selected = rankForGame(player, queue()).queue;
+        return selected === queue()
+            ? undefined
+            : t(`match.queue.short.${selected}`);
+    };
+    const rankedRecord = (player: ScoutedPlayer) => {
+        const rank = selectedRank(player);
+        return rank.status === "ranked" ? rank : undefined;
     };
     const clientNotRunning = () => {
         const value = current()?.snapshot;
@@ -201,6 +220,7 @@ export function MatchScreen() {
             me,
             opponent,
             scoutedChampionName,
+            queue(),
         );
     });
     const winrate = () => {
@@ -242,9 +262,9 @@ export function MatchScreen() {
 
     return (
         <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4 lg:flex-row">
-            <ProPanel class="min-w-0 flex-1" aria-label={t("match.title")}>
+            <ProPanel class="min-w-0 flex-1" aria-label={title()}>
                 <ProPanelHead
-                    title={t("match.title")}
+                    title={title()}
                     aside={
                         snapshot() &&
                         t(
@@ -301,14 +321,21 @@ export function MatchScreen() {
                                             </div>
                                             <strong>
                                                 {[
-                                                    rankDisplay(rival().solo, t)
-                                                        ?.label,
-                                                    rankDisplay(rival().solo, t)
-                                                        ?.points,
+                                                    shownRank(rival())?.label,
+                                                    shownRank(rival())?.points,
                                                 ]
                                                     .filter(Boolean)
                                                     .join(" · ") ||
                                                     playerDataState(rival())}
+                                                <Show
+                                                    when={fallbackLabel(
+                                                        rival(),
+                                                    )}
+                                                >
+                                                    <span class="ml-1 text-[11px] font-normal text-pg-dim">
+                                                        {fallbackLabel(rival())}
+                                                    </span>
+                                                </Show>
                                             </strong>
                                         </div>
                                         <div class="px-4 py-2">
@@ -479,6 +506,7 @@ export function MatchScreen() {
                                                                     )}
                                                                 >
                                                                     <PlayerRank
+                                                                        queue={queue()}
                                                                         player={
                                                                             player
                                                                         }
@@ -489,13 +517,9 @@ export function MatchScreen() {
                                                                 class={`${cell} text-right`}
                                                             >
                                                                 <Show
-                                                                    when={
-                                                                        player
-                                                                            .solo
-                                                                            .status ===
-                                                                            "ranked" &&
-                                                                        player.solo
-                                                                    }
+                                                                    when={rankedRecord(
+                                                                        player,
+                                                                    )}
                                                                     fallback={
                                                                         <span class="text-pg-dim">
                                                                             —

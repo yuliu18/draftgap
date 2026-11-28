@@ -31,6 +31,8 @@ const TIERS = [
     "challenger",
 ] as const;
 export type LolalyticsTier = (typeof TIERS)[number];
+export const DEFAULT_BUILD_TIER = "emerald_plus";
+export type LolalyticsBuildTier = LolalyticsTier | typeof DEFAULT_BUILD_TIER;
 
 export function lolalyticsTier(clientTier: string) {
     return TIERS.find((tier) => tier.toUpperCase() === clientTier);
@@ -145,11 +147,12 @@ export function lolalyticsPageUrl(
     role: LolalyticsRole,
     matchupId?: string,
     matchupRole?: LolalyticsRole,
+    tier: LolalyticsBuildTier = DEFAULT_BUILD_TIER,
 ) {
     // 12.21.1 -> 12.21; "30" (30 days) stays as is.
     const page = patch.split(".").slice(0, 2).join(".");
     const params = new URLSearchParams();
-    params.append("tier", "emerald_plus");
+    params.append("tier", tier);
     params.append("patch", page);
     params.append("lane", role);
     let vs = "";
@@ -338,6 +341,7 @@ export async function getLolalyticsPageBuildSource(
     role: LolalyticsRole,
     matchupId?: string,
     matchupRole?: LolalyticsRole,
+    tier?: LolalyticsBuildTier,
 ) {
     const url = lolalyticsPageUrl(
         patch,
@@ -345,6 +349,7 @@ export async function getLolalyticsPageBuildSource(
         role,
         matchupId,
         matchupRole,
+        tier,
     );
     const html = await fetchPage(url);
     return pageDataToBuildSource(extractLolalyticsPageData(html));

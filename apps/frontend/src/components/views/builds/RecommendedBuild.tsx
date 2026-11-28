@@ -39,7 +39,7 @@ function useBuildNumbers() {
 
 export function RecommendedBuild() {
     const { t } = useI18n();
-    const { recommendedBuild } = useBuild();
+    const { recommendedBuild, buildTier, buildTierFallback } = useBuild();
     const build = () => {
         const result = recommendedBuild();
         return result?.available ? result.build : undefined;
@@ -78,6 +78,18 @@ export function RecommendedBuild() {
                                   })
                                 : t("build.recommended.enemyBasis.none")}
                         </p>
+                        <Show when={buildTier()}>
+                            {(tier) => (
+                                <p class="border-b border-pg-ln px-3 py-2 text-xs text-pg-mu">
+                                    {t(
+                                        buildTierFallback()
+                                            ? "build.recommended.tierFallback"
+                                            : "build.recommended.tier",
+                                        { tier: t(`analyzer.tier.${tier()}`) },
+                                    )}
+                                </p>
+                            )}
+                        </Show>
                         <div class="grid grid-cols-[2.25rem_minmax(0,1fr)_4.5rem_5.5rem] gap-2 border-b border-pg-ln px-3 py-2 text-[11px] text-pg-dim">
                             <span />
                             <span>{t("build.items")}</span>

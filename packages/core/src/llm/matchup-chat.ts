@@ -2,6 +2,7 @@ import type { Dataset } from "../models/dataset/Dataset";
 import type { Role } from "../models/Role";
 import { getStats } from "../draft/utils";
 import { ChampionKit, formatChampionKit } from "./champion-kit";
+import { rankForGame, type RankedQueue } from "../scouting/game-queue";
 import type { RankInfo, ScoutedPlayer } from "../scouting/scouting-snapshot";
 
 export type MatchupPhase = "champ-select" | "in-game";
@@ -22,7 +23,9 @@ type MatchupScoutedPlayer = {
     laneOpponent?: boolean;
     me?: boolean;
     championName: string;
-    solo:
+    gameQueue: RankedQueue;
+    rankQueue: RankedQueue;
+    rank:
         | Pick<
               Extract<RankInfo, { status: "ranked" }>,
               "status" | "tier" | "division" | "leaguePoints"
@@ -107,26 +110,42 @@ export function scoutedPlayersForChat(
     me: ScoutedPlayer,
     opponent: ScoutedPlayer | undefined,
     championName: (championId?: number) => string,
+    gameQueue: RankedQueue,
 ): MatchupScoutedPlayer[] {
-    return players.map((player) => ({
-        team: player.team === me.team ? "ally" : "enemy",
-        laneOpponent: player === opponent,
-        me: player === me,
-        championName: championName(player.championId),
-        solo: player.solo,
-        recent: player.recent && {
-            games: player.recent.games,
-            wins: player.recent.wins,
-            kda: player.recent.kda,
-            topChampions: player.recent.topChampions.map(({ championId }) =>
-                championName(championId),
-            ),
-        },
-    }));
+    return players.map((player) => {
+        const { rank, queue } = rankForGame(player, gameQueue);
+        return {
+            team: player.team === me.team ? "ally" : "enemy",
+            laneOpponent: player === opponent,
+            me: player === me,
+            championName: championName(player.championId),
+            gameQueue,
+            rankQueue: queue,
+            rank:
+                rank.status === "ranked"
+                    ? {
+                          status: rank.status,
+                          tier: rank.tier,
+                          division: rank.division,
+                          leaguePoints: rank.leaguePoints,
+                      }
+                    : { status: rank.status },
+            recent: player.recent && {
+                games: player.recent.games,
+                wins: player.recent.wins,
+                kda: player.recent.kda,
+                topChampions: player.recent.topChampions.map(({ championId }) =>
+                    championName(championId),
+                ),
+            },
+        };
+    });
 }
 
 const shortLabel = (label: string) =>
     label.replace(/\s+/g, " ").trim().slice(0, 40);
+
+const queueName = { solo: "Solo/Duo", flex: "Flex" } as const;
 
 function scoutingSection(players: readonly MatchupScoutedPlayer[]) {
     const laneOpponent = players.find((player) => player.laneOpponent);
@@ -137,39 +156,55 @@ function scoutingSection(players: readonly MatchupScoutedPlayer[]) {
         ...players.filter((player) => player !== laneOpponent && player !== me),
     ];
     return [
+        `Queue: Ranked ${queueName[players[0].gameQueue]}`,
         "Players (scouting):",
         ...ordered
             .slice(0, 10)
-            .map(({ team, laneOpponent, me, championName, solo, recent }) => {
-                const side =
-                    team === "ally" ? (me ? "Ally (you)" : "Ally") : "Enemy";
-                const rank =
-                    solo.status === "ranked"
-                        ? [
-                              shortLabel(solo.tier),
-                              solo.division && shortLabel(solo.division),
-                              solo.leaguePoints !== undefined
-                                  ? `${solo.leaguePoints} LP`
-                                  : undefined,
-                          ]
-                              .filter(Boolean)
-                              .join(" ")
-                        : solo.status;
-                const record =
-                    recent && recent.games > 0
-                        ? `${recent.wins}W-${recent.games - recent.wins}L in ${recent.games} games (${pct(recent.wins, recent.games)})`
-                        : "unavailable";
-                const kda =
-                    recent?.kda === undefined
-                        ? ""
-                        : `, KDA ${recent.kda.toFixed(1)}`;
-                const mains = recent?.topChampions
-                    .slice(0, 3)
-                    .map(shortLabel)
-                    .join(", ");
-                const line = `- ${side}${laneOpponent ? " (lane opponent)" : ""}: ${shortLabel(championName)} | Solo: ${rank} | Recent: ${record}${kda}${mains ? ` | Mains: ${mains}` : ""}`;
-                return line.slice(0, 180);
-            }),
+            .map(
+                ({
+                    team,
+                    laneOpponent,
+                    me,
+                    championName,
+                    rank: info,
+                    gameQueue,
+                    rankQueue,
+                    recent,
+                }) => {
+                    const side =
+                        team === "ally"
+                            ? me
+                                ? "Ally (you)"
+                                : "Ally"
+                            : "Enemy";
+                    const rank =
+                        info.status === "ranked"
+                            ? [
+                                  shortLabel(info.tier),
+                                  info.division && shortLabel(info.division),
+                                  info.leaguePoints !== undefined
+                                      ? `${info.leaguePoints} LP`
+                                      : undefined,
+                              ]
+                                  .filter(Boolean)
+                                  .join(" ")
+                            : info.status;
+                    const record =
+                        recent && recent.games > 0
+                            ? `${recent.wins}W-${recent.games - recent.wins}L in ${recent.games} games (${pct(recent.wins, recent.games)})`
+                            : "unavailable";
+                    const kda =
+                        recent?.kda === undefined
+                            ? ""
+                            : `, KDA ${recent.kda.toFixed(1)}`;
+                    const mains = recent?.topChampions
+                        .slice(0, 3)
+                        .map(shortLabel)
+                        .join(", ");
+                    const line = `- ${side}${laneOpponent ? " (lane opponent)" : ""}: ${shortLabel(championName)} | Rank${gameQueue !== rankQueue ? ` (${queueName[rankQueue]})` : ""}: ${rank} | Recent: ${record}${kda}${mains ? ` | Mains: ${mains}` : ""}`;
+                    return line.slice(0, 180);
+                },
+            ),
     ];
 }
 

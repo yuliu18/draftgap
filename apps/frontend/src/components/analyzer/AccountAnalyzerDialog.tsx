@@ -18,6 +18,10 @@ import {
     TrendKey,
     analyzePersonalMatches,
 } from "@draftgap/core/src/personal/analyzer";
+import {
+    filterPersonalMatchesByQueue,
+    type PersonalQueueFilter,
+} from "@draftgap/core/src/personal/queue-filter";
 import { DialogContent, DialogHeader, DialogTitle } from "../common/Dialog";
 import { ChampionLabel } from "../common/ChampionLabel";
 import { usePersonal } from "../../contexts/PersonalContext";
@@ -26,7 +30,7 @@ import { useI18n } from "../../contexts/I18nContext";
 import { formatPercentage } from "../../utils/rating";
 import { lolalyticsTier } from "@draftgap/core/src/builds/lolalytics-page";
 import { fetchChampionBaseline } from "../../api/lolalytics-api";
-import { getOwnRankTier } from "../../api/own-rank-api";
+import { getOwnRankTiers } from "../../api/own-rank-api";
 
 const pct = (v?: number) =>
     v === undefined ? "-" : `${formatPercentage(v, 1)}%`;
@@ -63,13 +67,17 @@ export function AccountAnalyzerContent(props: { scroll?: boolean }) {
     const { dataset } = useDataset();
     const { t, roleName } = useI18n();
 
-    const [tier, setTier] =
-        createSignal<Awaited<ReturnType<typeof getOwnRankTier>>>();
+    const [queue, setQueue] = createSignal<PersonalQueueFilter>("all");
+    const filtered = createMemo(() =>
+        filterPersonalMatchesByQueue(matches(), queue()),
+    );
+    const [ranks, setRanks] =
+        createSignal<Awaited<ReturnType<typeof getOwnRankTiers>>>();
     let mounted = true;
     let rankRequestInFlight = false;
     let retryAfterRequest = false;
     const refreshTier = async (matchesChanged: boolean) => {
-        if (!mounted || tier()) return;
+        if (!mounted || (ranks()?.solo && ranks()?.flex)) return;
         if (rankRequestInFlight) {
             if (matchesChanged) retryAfterRequest = true;
             return;
@@ -79,11 +87,11 @@ export function AccountAnalyzerContent(props: { scroll?: boolean }) {
             do {
                 retryAfterRequest = false;
                 // A failed lookup is "not available yet": the retry continues.
-                const result = await getOwnRankTier().catch(() => undefined);
+                const result = await getOwnRankTiers().catch(() => undefined);
                 if (!mounted) return;
                 if (result) {
-                    clearInterval(rankRetry);
-                    setTier(result);
+                    if (result.solo && result.flex) clearInterval(rankRetry);
+                    setRanks(result);
                     return;
                 }
             } while (retryAfterRequest);
@@ -98,18 +106,30 @@ export function AccountAnalyzerContent(props: { scroll?: boolean }) {
         clearInterval(rankRetry);
     });
 
-    const [baselines, setBaselines] = createSignal<ChampionBaselines>({});
+    const ownTier = createMemo(() => {
+        const selected = queue();
+        const tiers = ranks();
+        return selected === "all"
+            ? (tiers?.solo ?? tiers?.flex)
+            : tiers?.[selected];
+    });
+    const [baselines, setBaselines] = createSignal<
+        Record<string, ChampionBaselines>
+    >({});
     const requests = new Map<
         string,
         ReturnType<typeof fetchChampionBaseline>
     >();
     createEffect(() => {
-        const ownTier = tier();
-        if (!ownTier || !matches().some((match) => match.perf !== undefined))
+        const tier = ownTier();
+        const matchesInQueue = filtered().matches;
+        if (!tier || !matchesInQueue.some((match) => match.perf !== undefined))
             return;
         const champions = dataset()?.championData;
         if (!champions) return;
-        const shownKeys = new Set(matches().map((match) => match.championKey));
+        const shownKeys = new Set(
+            matchesInQueue.map((match) => match.championKey),
+        );
         let active = true;
         onCleanup(() => {
             active = false;
@@ -119,26 +139,31 @@ export function AccountAnalyzerContent(props: { scroll?: boolean }) {
             for (const key of shownKeys) {
                 const id = champions[key]?.id;
                 if (!id) continue;
-                let request = requests.get(id);
+                const cacheKey = `${id}:${tier}`;
+                let request = requests.get(cacheKey);
                 if (!request) {
-                    request = fetchChampionBaseline(id, ownTier);
-                    requests.set(id, request);
+                    request = fetchChampionBaseline(id, tier);
+                    requests.set(cacheKey, request);
                 }
                 const baseline = await request;
                 // A failed lookup is not kept, so a later run can try again.
-                if (!baseline) requests.delete(id);
+                if (!baseline) requests.delete(cacheKey);
                 if (!active) return;
                 if (baseline)
                     setBaselines((current) => ({
                         ...current,
-                        [key]: baseline,
+                        [tier]: { ...current[tier], [key]: baseline },
                     }));
             }
         })();
     });
 
     const analysis = createMemo<AccountAnalysis>(() =>
-        analyzePersonalMatches(matches(), dataset(), baselines()),
+        analyzePersonalMatches(
+            [...filtered().matches],
+            dataset(),
+            baselines()[ownTier() ?? ""],
+        ),
     );
 
     const baselineLabel = (baseline: string) => {
@@ -207,7 +232,7 @@ export function AccountAnalyzerContent(props: { scroll?: boolean }) {
         );
     };
 
-    return (
+    const analysisBody = (
         <Show
             when={analysis().matchesWithPerf > 0}
             fallback={<span class="text-pg-dim">{t("analyzer.empty")}</span>}
@@ -476,6 +501,40 @@ export function AccountAnalyzerContent(props: { scroll?: boolean }) {
                 </div>
             </div>
         </Show>
+    );
+
+    return (
+        <div class="flex flex-col gap-3">
+            <label class="flex items-center gap-2 text-sm text-pg-mu">
+                {t("analyzer.queue.label")}
+                <select
+                    class="rounded-md border border-pg-ln bg-pg-s2 px-2 py-1"
+                    value={queue()}
+                    onChange={(event) => {
+                        const value = event.currentTarget.value;
+                        if (
+                            value === "all" ||
+                            value === "solo" ||
+                            value === "flex"
+                        ) {
+                            setQueue(value);
+                        }
+                    }}
+                >
+                    <option value="all">{t("analyzer.queue.all")}</option>
+                    <option value="solo">{t("analyzer.queue.solo")}</option>
+                    <option value="flex">{t("analyzer.queue.flex")}</option>
+                </select>
+            </label>
+            <Show when={filtered().missingQueue > 0}>
+                <p class="text-xs text-pg-dim">
+                    {t("analyzer.queue.missing", {
+                        count: filtered().missingQueue,
+                    })}
+                </p>
+            </Show>
+            {analysisBody}
+        </div>
     );
 }
 

@@ -442,6 +442,51 @@ describe("fetchBuildData with a page fetcher", () => {
         expect(fullDs.matchups.map((m) => m.championKey)).toEqual(["238"]);
     });
 
+    test("keys every page by tier and falls back below 500 games", async () => {
+        const calls: string[] = [];
+        const client = new QueryClient();
+        const fetchPage = async (url: string) => {
+            calls.push(url);
+            const tier = new URL(url).searchParams.get("tier");
+            const n = tier === "iron" ? 500 : tier === "gold" ? 499 : 655343;
+            return html({ ...build, header: { ...build.header, n } });
+        };
+        const load = (tier: "iron" | "gold") =>
+            fetchBuildData(
+                client,
+                dataset,
+                "103",
+                Role.Middle,
+                opponents,
+                fetchPage,
+                tier,
+            );
+        const [iron, ironFull, ironTier] = await load("iron");
+        expect(iron.games).toBe(500);
+        expect(ironFull.matchups[0].games).toBe(500);
+        expect(ironTier).toBe("iron");
+        expect(calls).toHaveLength(3);
+        expect(
+            calls.every(
+                (url) => url.includes("?tier=iron&") && !url.includes("queue="),
+            ),
+        ).toBe(true);
+        calls.length = 0;
+        const [gold, goldFull, goldTier] = await load("gold");
+        expect(gold.games).toBe(655343);
+        expect(goldFull.matchups[0].games).toBe(655343);
+        expect(goldTier).toBe("emerald_plus");
+        expect(
+            calls.filter(
+                (url) =>
+                    url.includes("?tier=gold&") && url.includes("patch=16.23"),
+            ),
+        ).toHaveLength(1);
+        expect(
+            calls.filter((url) => url.includes("?tier=emerald_plus&")),
+        ).toHaveLength(3);
+    });
+
     test("a matchup page that fails drops only that matchup", async () => {
         const [, fullDs] = await fetchBuildData(
             new QueryClient(),

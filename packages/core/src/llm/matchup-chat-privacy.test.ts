@@ -65,6 +65,7 @@ const players = scoutedPlayersForChat(
     me,
     snap.players[5],
     (id) => (id === undefined ? "Unknown champion" : `Champion ${id}`),
+    "solo",
 );
 
 const base = (phase: "in-game" | "champ-select"): MatchupChatInput => ({
@@ -85,12 +86,39 @@ describe("scouting privacy in the matchup chat", () => {
         expect(JSON.stringify(players)).not.toContain("GameNameX");
         expect(Object.keys(players[0]).sort()).toEqual([
             "championName",
+            "gameQueue",
             "laneOpponent",
             "me",
+            "rank",
+            "rankQueue",
             "recent",
-            "solo",
             "team",
         ]);
+    });
+
+    test("names the flex game once and marks solo fallback", () => {
+        const flexPlayer = {
+            ...me,
+            flex: { status: "ranked", tier: "DIAMOND", wins: 4, losses: 1 },
+        } as const;
+        const roster = scoutedPlayersForChat(
+            [flexPlayer, snap.players[5]],
+            flexPlayer,
+            snap.players[5],
+            (id) => `Champion ${id}`,
+            "flex",
+        );
+        const c = buildMatchupContext({
+            ...base("in-game"),
+            players: roster,
+        }).content;
+        expect(c.match(/^Queue: .+$/gm)).toEqual(["Queue: Ranked Flex"]);
+        expect(c).toContain(
+            "- Ally (you): Champion 100 | Rank: DIAMOND | Recent:",
+        );
+        expect(c).toContain(
+            "- Enemy (lane opponent): Champion 105 | Rank (Solo/Duo): GOLD II 12 LP | Recent:",
+        );
     });
 
     test("marks only the player's row and places it right after the lane opponent", () => {
@@ -149,7 +177,9 @@ describe("scouting privacy in the matchup chat", () => {
                 {
                     team: "enemy",
                     championName: "x".repeat(500),
-                    solo: { status: "ranked", tier: "y".repeat(500) },
+                    gameQueue: "solo",
+                    rankQueue: "solo",
+                    rank: { status: "ranked", tier: "y".repeat(500) },
                     recent: {
                         games: 1,
                         wins: 0,

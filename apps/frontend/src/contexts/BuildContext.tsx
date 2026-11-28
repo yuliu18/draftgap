@@ -20,16 +20,18 @@ import {
     situationalItems,
 } from "@draftgap/core/src/builds/situational-items";
 import { getTeamDamageDistribution } from "@draftgap/core/src/damage-distribution/damage-distribution";
-import {
-    PartialBuildDataset,
-    FullBuildDataset,
-} from "@draftgap/core/src/models/build/BuildDataset";
 import { getPickedChampionKey, useDraft } from "./DraftContext";
 import { Team } from "@draftgap/core/src/models/Team";
 import { BuildEntity } from "@draftgap/core/src/models/build/BuildEntity";
 import { useDraftAnalysis } from "./DraftAnalysisContext";
 import { useDataset } from "./DatasetContext";
 import { useDraftView } from "./DraftViewContext";
+import { DEFAULT_BUILD_TIER } from "@draftgap/core/src/builds/lolalytics-page";
+import { inGameId } from "@draftgap/core/src/scouting/match-view";
+import { rankedQueueFor } from "@draftgap/core/src/scouting/game-queue";
+import { useMedia } from "../hooks/useMedia";
+import { createMatchScouting } from "../hooks/createMatchScouting";
+import { getOwnRankTiers } from "../api/own-rank-api";
 import { fetchLolalyticsPage } from "../api/lolalytics-api";
 
 const defenseTagsCache = new Map<string, Promise<ItemDefenseTags>>();
@@ -160,6 +162,33 @@ export function createBuildContext() {
         )?.[0];
     };
 
+    const { isDesktop } = useMedia();
+    const { current, status } = createMatchScouting(isDesktop);
+    const gameId = () => {
+        const game = status();
+        return game ? inGameId(game) : undefined;
+    };
+    const ownRanks = createQuery(() => ({
+        queryKey: ["build-own-rank", gameId()],
+        queryFn: async () => (await getOwnRankTiers()) ?? null,
+        enabled: isDesktop && currentDraftView().type === "builds",
+        staleTime: 30_000,
+    }));
+    const requestedTier = () => {
+        const snapshot = current()?.snapshot;
+        const queueId =
+            snapshot?.status === "available" ? snapshot.queueId : undefined;
+        const ranks = ownRanks.data;
+        return (
+            (queueId === undefined
+                ? undefined
+                : ranks?.[rankedQueueFor(queueId)]) ??
+            ranks?.solo ??
+            ranks?.flex ??
+            DEFAULT_BUILD_TIER
+        );
+    };
+
     const queryClient = useQueryClient();
     const query = createQuery(() => ({
         queryKey: [
@@ -168,20 +197,11 @@ export function createBuildContext() {
             championRole(),
             theirTeamComp() ? Object.fromEntries(theirTeamComp()!) : undefined,
             dataset(),
+            requestedTier(),
         ],
-        queryFn: async (ctx) => {
+        queryFn: async () => {
             if (championKey() === undefined || !theirTeamComp() || !dataset()) {
                 return null;
-            }
-
-            const cached = queryClient.getQueryCache().find({
-                queryKey: ctx.queryKey,
-            });
-            if (cached?.state?.data && cached.state.error == null) {
-                return cached.state.data as [
-                    PartialBuildDataset,
-                    FullBuildDataset,
-                ];
             }
 
             return await fetchBuildData(
@@ -193,6 +213,7 @@ export function createBuildContext() {
                 // Build data is read from the Lolalytics build page; leaving
                 // this argument out selects the legacy ax.lolalytics.com path.
                 fetchLolalyticsPage,
+                requestedTier(),
             );
         },
         refetchInterval: false,
@@ -212,6 +233,8 @@ export function createBuildContext() {
 
     const partialBuildDataset = () => query.data?.[0];
     const fullBuildDataset = () => query.data?.[1];
+    const buildTier = () => query.data?.[2];
+    const buildTierFallback = () => buildTier() !== requestedTier();
 
     (window as any).DRAFTGAP_DEBUG.fullBuildDataset = fullBuildDataset;
 
@@ -224,7 +247,8 @@ export function createBuildContext() {
         return analyzeBuild(
             dataset()!,
             dataset30Days()!,
-            ...query.data,
+            query.data[0],
+            query.data[1],
             draftAnalysisConfig(),
         );
     });
@@ -287,6 +311,8 @@ export function createBuildContext() {
         championRole,
         partialBuildDataset,
         fullBuildDataset,
+        buildTier,
+        buildTierFallback,
         buildAnalysisResult,
         recommendedBuild,
         situational,

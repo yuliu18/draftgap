@@ -23,6 +23,8 @@ import { Dataset } from "../models/dataset/Dataset";
 import { EntityStats } from "./entity-analysis";
 import {
     BuildSourceData,
+    DEFAULT_BUILD_TIER,
+    LolalyticsBuildTier,
     PageFetcher,
     getLolalyticsPageBuildSource,
 } from "./lolalytics-page";
@@ -302,7 +304,12 @@ function getLolalyticsChampionOptions(
     role: LolalyticsRole | "default" = "default",
     matchup?: string,
     matchupRole?: LolalyticsRole,
-    page?: { fetchPage: PageFetcher; championId: string; matchupId?: string },
+    page?: {
+        fetchPage: PageFetcher;
+        championId: string;
+        matchupId?: string;
+        tier: LolalyticsBuildTier;
+    },
 ) {
     return {
         queryKey: [
@@ -313,6 +320,7 @@ function getLolalyticsChampionOptions(
             role,
             matchup,
             matchupRole,
+            ...(page ? [page.tier] : []),
         ],
         queryFn: (): Promise<BuildSourceData> =>
             page
@@ -323,6 +331,7 @@ function getLolalyticsChampionOptions(
                       role === "default" ? "middle" : role,
                       page.matchupId,
                       matchupRole,
+                      page.tier,
                   )
                 : getLolalyticsChampion(
                       patch,
@@ -342,24 +351,39 @@ export async function fetchBuildData(
     role: Role,
     opponentTeamComp: Map<Role, string>,
     fetchPage?: PageFetcher,
+    requestedTier: LolalyticsBuildTier = DEFAULT_BUILD_TIER,
 ) {
+    let tier = fetchPage ? requestedTier : DEFAULT_BUILD_TIER;
     const pageOf = (key: string) =>
         fetchPage
-            ? { fetchPage, championId: dataset.championData[key]?.id ?? key }
+            ? {
+                  fetchPage,
+                  championId: dataset.championData[key]?.id ?? key,
+                  tier,
+              }
             : undefined;
     // convert patch from 13.7.1 to 13.7
     const patch = dataset.version.split(".").slice(0, 2).join(".");
 
-    const championPatchDataPromises = queryClient.fetchQuery(
-        getLolalyticsChampionOptions(
-            patch,
-            championKey,
-            LOLALYTICS_ROLES[role],
-            undefined,
-            undefined,
-            pageOf(championKey),
-        ),
-    );
+    const fetchPatch = () =>
+        queryClient.fetchQuery(
+            getLolalyticsChampionOptions(
+                patch,
+                championKey,
+                LOLALYTICS_ROLES[role],
+                undefined,
+                undefined,
+                pageOf(championKey),
+            ),
+        );
+    let championPatchDataPromises = fetchPatch();
+    if (
+        tier !== DEFAULT_BUILD_TIER &&
+        (await championPatchDataPromises).header.n < 500
+    ) {
+        tier = DEFAULT_BUILD_TIER;
+        championPatchDataPromises = fetchPatch();
+    }
 
     const champion30DaysDataPromises = queryClient.fetchQuery(
         getLolalyticsChampionOptions(
@@ -434,5 +458,5 @@ export async function fetchBuildData(
         matchup30DaysData.filter((m) => m !== null),
     );
 
-    return [partialDataset, fullDataset] as const;
+    return [partialDataset, fullDataset, tier] as const;
 }
