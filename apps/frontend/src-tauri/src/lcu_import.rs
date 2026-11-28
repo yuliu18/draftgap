@@ -1,7 +1,6 @@
 //! User-initiated import of a rune page and an item set into the League client.
-//! These are the ONLY writes the app makes to the client (S11). Both commands
-//! use a fixed path chosen here; nothing from the webview selects a method or
-//! path, and picks/bans are never touched (S8).
+//! Both import commands use fixed paths (S11): the webview does not select a
+//! method or path. The separate S43 command can hover, but never lock in.
 //!
 //! Errors are returned to the webview as `code` or `code: detail`; the codes
 //! are `invalid_input`, `client_not_running`, `page_limit`,
@@ -218,7 +217,7 @@ pub fn merge_item_sets(existing: &Value, ours: Value, champion_id: i64) -> Resul
 
 /// Sends one write. The path is always built by this module from fixed
 /// segments and validated integers; the token is never part of an error.
-async fn lcu_write(
+pub(crate) async fn lcu_write(
     state: &tauri::State<'_, AppState>,
     method: Method,
     path: &str,

@@ -5,6 +5,7 @@
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
+mod champ_select_hover;
 mod lcu_import;
 mod llm;
 mod lolalytics;
@@ -229,6 +230,7 @@ fn main() {
             scouting::get_game_status,
             lcu_import::import_rune_page,
             lcu_import::import_item_set,
+            champ_select_hover::hover_champion,
             llm::llm_set_api_key,
             llm::llm_clear_api_key,
             llm::llm_has_api_key,

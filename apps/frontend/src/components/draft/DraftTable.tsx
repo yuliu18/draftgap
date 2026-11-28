@@ -36,7 +36,9 @@ import { useUser } from "../../contexts/UserContext";
 import { useDraftSuggestions } from "../../contexts/DraftSuggestionsContext";
 import { useDataset } from "../../contexts/DatasetContext";
 import { useDraftFilters } from "../../contexts/DraftFiltersContext";
-import { informationCircle } from "solid-heroicons/solid-mini";
+import { cursorArrowRays, informationCircle } from "solid-heroicons/solid-mini";
+import { hoverChampion, hoverPending } from "../../api/lcu-hover-api";
+import { useMedia } from "../../hooks/useMedia";
 import { Dialog } from "../common/Dialog";
 import { ChampionDraftAnalysisDialog } from "../dialogs/ChampionDraftAnalysisDialog";
 import { Team } from "@draftgap/core/src/models/Team";
@@ -114,6 +116,7 @@ export default function DraftTable() {
     const { isFavourite, setFavourite, config } = useUser();
     const { t, roleName, localeTag } = useI18n();
     const openBuild = useOpenBuild();
+    const { isDesktop } = useMedia();
 
     const suggestions = () =>
         selection.team === "opponent"
@@ -600,6 +603,37 @@ export default function DraftTable() {
                     >
                         {t("pro.build")}
                     </ProButton>
+                    <Show
+                        when={
+                            isDesktop && !config.disableLeagueClientIntegration
+                        }
+                    >
+                        <button
+                            type="button"
+                            class="shrink-0 rounded p-0.5 text-pg-mu hover:text-pg-tx disabled:opacity-40"
+                            aria-label={t("draft.hover.label")}
+                            title={t("draft.hover.label")}
+                            disabled={hoverPending()}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") e.stopPropagation();
+                            }}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                const key = info.row.original.championKey;
+                                void hoverChampion(
+                                    key,
+                                    championName(
+                                        dataset()!.championData[key],
+                                        config,
+                                    ),
+                                    "pick",
+                                    t,
+                                );
+                            }}
+                        >
+                            <Icon path={cursorArrowRays} class="size-4" />
+                        </button>
+                    </Show>
                 </span>
             ),
             meta: { align: "right" },

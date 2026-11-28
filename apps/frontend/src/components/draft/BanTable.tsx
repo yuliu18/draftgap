@@ -15,7 +15,11 @@ import { useDataset } from "../../contexts/DatasetContext";
 import { useDraftFilters } from "../../contexts/DraftFiltersContext";
 import { useDraftSuggestions } from "../../contexts/DraftSuggestionsContext";
 import { useUser } from "../../contexts/UserContext";
-import { championSortName } from "../../utils/i18n";
+import { championName, championSortName } from "../../utils/i18n";
+import { Icon } from "solid-heroicons";
+import { cursorArrowRays } from "solid-heroicons/solid-mini";
+import { hoverChampion, hoverPending } from "../../api/lcu-hover-api";
+import { useMedia } from "../../hooks/useMedia";
 import { createTableKeyboardNavigation } from "../../hooks/createTableKeyboardNavigation";
 import { championMatchesSearch } from "../../utils/search";
 import { focusSearch } from "./Search";
@@ -119,6 +123,7 @@ function ThreatRoles(props: { roles: Role[] }) {
 export default function BanTable() {
     const { dataset } = useDataset();
     const { config } = useUser();
+    const { isDesktop } = useMedia();
     const { selection, select, banChampion } = useDraft();
     const { search } = useDraftFilters();
     const { banSuggestions } = useDraftSuggestions();
@@ -167,7 +172,40 @@ export default function BanTable() {
             header: () => t("draft.col.champion"),
             accessorFn: (suggestion) => suggestion.championKey,
             cell: (info) => (
-                <ChampionCell championKey={info.getValue<string>()} />
+                <div class="flex items-center gap-2">
+                    <ChampionCell championKey={info.getValue<string>()} />
+                    <Show
+                        when={
+                            isDesktop && !config.disableLeagueClientIntegration
+                        }
+                    >
+                        <button
+                            type="button"
+                            class="shrink-0 rounded p-0.5 text-pg-mu hover:text-pg-tx disabled:opacity-40"
+                            aria-label={t("draft.hover.label")}
+                            title={t("draft.hover.label")}
+                            disabled={hoverPending()}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") e.stopPropagation();
+                            }}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                const key = info.row.original.championKey;
+                                void hoverChampion(
+                                    key,
+                                    championName(
+                                        dataset()!.championData[key],
+                                        config,
+                                    ),
+                                    "ban",
+                                    t,
+                                );
+                            }}
+                        >
+                            <Icon path={cursorArrowRays} class="size-4" />
+                        </button>
+                    </Show>
+                </div>
             ),
             sortingFn: (a, b, id) =>
                 championSortName(

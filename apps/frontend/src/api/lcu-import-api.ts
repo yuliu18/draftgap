@@ -1,7 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { ClientRuneInput } from "@draftgap/core/src/builds/client-import";
 
-// The only two writes to the League client (S11). Each is a dedicated Tauri
+// Rune and item writes to the League client (S11). For S43 champion hover,
+// see lcu-hover-api.ts. Each import is a dedicated Tauri
 // command with a fixed path in Rust; call them only from an explicit user click.
 // Rejections are strings: "code" or "code: detail" (see lcu_import.rs).
 
