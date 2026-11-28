@@ -1,4 +1,56 @@
-import type { ChatTurn } from "./matchup-chat";
+import type { ChatTurn, MatchupPhase } from "./matchup-chat";
+
+export function matchupChatPhase(
+    activeGame: boolean,
+    hasMine: boolean,
+    hasOpponent: boolean,
+): MatchupPhase {
+    return activeGame && hasMine && hasOpponent ? "in-game" : "champ-select";
+}
+
+export function briefingStabilityDelay(inGame: boolean, ownSlotKnown: boolean) {
+    return inGame || ownSlotKnown ? 800 : 2500;
+}
+
+export function forgetBriefingAttempt(
+    attempts: ReadonlySet<string>,
+    key: string,
+) {
+    if (!attempts.has(key)) return attempts;
+    const next = new Set(attempts);
+    next.delete(key);
+    return next;
+}
+
+export function syncedDraftGameId(
+    syncingChampSelect: boolean,
+    ownAllyIndex: number | undefined,
+    gameId: number | undefined,
+) {
+    // 0 marks a client draft whose champ select carried no game id.
+    return syncingChampSelect && ownAllyIndex !== undefined
+        ? (gameId ?? 0)
+        : undefined;
+}
+
+export function isCurrentDraftGame(
+    sourceGame: number | undefined,
+    targetGame: number | undefined,
+) {
+    if (sourceGame === undefined || targetGame === undefined) return false;
+    return sourceGame === 0 || sourceGame === targetGame;
+}
+
+export type ManualAllyChoice = { index: number; championKey: string };
+
+export function validManualAlly(
+    choice: ManualAllyChoice | undefined,
+    picks: readonly { championKey?: string }[],
+) {
+    return choice && picks[choice.index]?.championKey === choice.championKey
+        ? choice
+        : undefined;
+}
 
 export type AutoBriefingDecision = {
     ready: boolean;
@@ -22,7 +74,7 @@ export function shouldAutoBrief(decision: AutoBriefingDecision) {
         !decision.busy &&
         decision.briefingState === undefined &&
         decision.historyEmpty &&
-        (decision.keyStable || decision.draftComplete || decision.inGame)
+        (decision.keyStable || (!decision.inGame && decision.draftComplete))
     );
 }
 

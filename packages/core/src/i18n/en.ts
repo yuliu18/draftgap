@@ -116,6 +116,8 @@ export const en = {
     "llm.requestModel": "Model: {model}",
     "llm.requestHost": "Endpoint host: {host}",
     "matchupChat.compose": "Ask about the matchup…",
+    "matchupChat.moreQuestions": "More",
+    "matchupChat.fewerQuestions": "Fewer",
     "matchupChat.send": "Send",
     "matchupChat.busy": "Generating reply…",
     "matchupChat.chooseAlly": "Your champion",

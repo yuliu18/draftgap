@@ -1,5 +1,5 @@
 import { Component, createEffect, Match, Switch } from "solid-js";
-import { useLolClient } from "./contexts/LolClientContext";
+import { ClientState, useLolClient } from "./contexts/LolClientContext";
 import { BuildsView } from "./components/views/builds/BuildsView";
 import { useDraftView } from "./contexts/DraftViewContext";
 import { useUser } from "./contexts/UserContext";
@@ -27,15 +27,18 @@ const App: Component = () => {
         useDraftAnalysis();
     const {
         champSelectSession,
+        clientState,
         startLolClientIntegration,
         stopLolClientIntegration,
     } = useLolClient();
 
     const { recommendedBuild } = useBuild();
-    const { registerBuildNames, setDraftGameId } = useMatchupChat();
-    createEffect(() => {
-        setDraftGameId(champSelectSession.gameId || undefined);
-    });
+    const { registerBuildNames, registerDraftGameId } = useMatchupChat();
+    registerDraftGameId(() =>
+        clientState() === ClientState.InChampSelect
+            ? champSelectSession.gameId || undefined
+            : undefined,
+    );
     registerBuildNames((mine) => {
         const recommendation = recommendedBuild();
         const data = dataset();

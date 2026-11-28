@@ -1,4 +1,11 @@
-import { For, Show, createEffect, createSignal, on } from "solid-js";
+import {
+    For,
+    Show,
+    createEffect,
+    createSignal,
+    createUniqueId,
+    on,
+} from "solid-js";
 import { MessageKey } from "@draftgap/core/src/i18n/messages";
 import { useMatchupChat } from "../../contexts/MatchupChatContext";
 import { useI18n } from "../../contexts/I18nContext";
@@ -14,6 +21,8 @@ export function MatchupChatPanel(props: { class?: string; loading?: boolean }) {
     const { dataset } = useDataset();
     const { config } = useUser();
     const [text, setText] = createSignal("");
+    const [showAllQuestions, setShowAllQuestions] = createSignal(false);
+    const questionsId = createUniqueId();
     let configNotice: HTMLParagraphElement | undefined;
     let log: HTMLDivElement | undefined;
     createEffect(
@@ -235,8 +244,14 @@ export function MatchupChatPanel(props: { class?: string; loading?: boolean }) {
                     submit();
                 }}
             >
-                <div class="flex gap-1 overflow-x-auto pb-1">
-                    <For each={chat.questions()}>
+                <div id={questionsId} class="grid grid-cols-2 gap-1">
+                    <For
+                        each={
+                            showAllQuestions()
+                                ? chat.questions()
+                                : chat.questions().slice(0, 3)
+                        }
+                    >
                         {(question) => (
                             <button
                                 type="button"
@@ -244,7 +259,7 @@ export function MatchupChatPanel(props: { class?: string; loading?: boolean }) {
                                     chat.busy() ||
                                     (chat.isConfigured() && blocked())
                                 }
-                                class="shrink-0 rounded border border-pg-ln2 px-2 py-1 text-left text-[11px] text-pg-mu hover:bg-pg-s2 disabled:opacity-60"
+                                class="min-w-0 rounded border border-pg-ln2 px-2 py-1 text-left text-[11px] leading-tight text-pg-mu hover:bg-pg-s2 disabled:opacity-60"
                                 onClick={() =>
                                     submit(t(question as MessageKey))
                                 }
@@ -253,6 +268,23 @@ export function MatchupChatPanel(props: { class?: string; loading?: boolean }) {
                             </button>
                         )}
                     </For>
+                    <Show when={chat.questions().length > 3}>
+                        <button
+                            type="button"
+                            class="rounded px-2 py-1 text-left text-[11px] text-pg-mu hover:bg-pg-s2"
+                            aria-controls={questionsId}
+                            aria-expanded={showAllQuestions()}
+                            onClick={() =>
+                                setShowAllQuestions(!showAllQuestions())
+                            }
+                        >
+                            {t(
+                                showAllQuestions()
+                                    ? "matchupChat.fewerQuestions"
+                                    : "matchupChat.moreQuestions",
+                            )}
+                        </button>
+                    </Show>
                 </div>
                 <div class="flex gap-2">
                     <input

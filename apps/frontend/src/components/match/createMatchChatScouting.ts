@@ -20,7 +20,9 @@ export function createMatchChatScouting() {
     const { isDesktop } = useMedia();
     const { dataset } = useDataset();
     const { config } = useUser();
-    const { status, current, failed } = createMatchScouting(isDesktop);
+    const { status, current, failed } = createMatchScouting(
+        () => isDesktop && !config.disableLeagueClientIntegration,
+    );
     const activeGame = () => isInGamePhase(status()?.phase);
     const gameId = () => {
         const game = status();

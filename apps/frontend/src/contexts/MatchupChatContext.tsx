@@ -21,7 +21,6 @@ import {
     ChatMessage,
     ChatTurn,
     MatchupChatInput,
-    MatchupPhase,
     MatchupSide,
     appendTurn,
     buildMatchupContext,
@@ -32,8 +31,15 @@ import {
 } from "@draftgap/core/src/llm/matchup-chat";
 import { buildMatchupBriefing } from "@draftgap/core/src/llm/matchup-briefing";
 import {
+    briefingStabilityDelay,
     carryMatchupHistory,
+    forgetBriefingAttempt,
+    isCurrentDraftGame,
+    matchupChatPhase,
     shouldAutoBrief,
+    syncedDraftGameId,
+    validManualAlly,
+    type ManualAllyChoice,
 } from "@draftgap/core/src/llm/matchup-session";
 import { createMatchChatScouting } from "../components/match/createMatchChatScouting";
 import { useMedia } from "../hooks/useMedia";
@@ -81,7 +87,11 @@ function createMatchupChatContext() {
     >(() => []);
     const registerBuildNames = (names: (slot: Slot) => readonly string[]) =>
         setBuildNames(() => names);
-    const [draftGameId, setDraftGameId] = createSignal<number>();
+    const [draftGameId, setDraftGameId] = createSignal<
+        () => number | undefined
+    >(() => undefined);
+    const registerDraftGameId = (readGameId: () => number | undefined) =>
+        setDraftGameId(() => readGameId);
     const requestGameIds = new Map<string, number>();
     const [histories, setHistories] = createSignal<
         ReadonlyMap<string, readonly ChatTurn[]>
@@ -101,7 +111,7 @@ function createMatchupChatContext() {
         new Map<string, LlmRequestDetails>(),
     );
     const busy = () => pending() !== undefined;
-    const automaticallyAttempted = new Set<string>();
+    let automaticallyAttempted: ReadonlySet<string> = new Set();
 
     const allyPicks = createMemo(() =>
         allyTeam.map((pick) => ({
@@ -109,7 +119,27 @@ function createMatchupChatContext() {
             role: pick.role,
         })),
     );
-    const [manualAlly, setManualAlly] = createSignal<string>();
+    const [manualChoice, setManualChoice] = createSignal<ManualAllyChoice>();
+    const currentManualChoice = createMemo(() =>
+        validManualAlly(manualChoice(), allyPicks()),
+    );
+    createEffect(() => {
+        if (!currentManualChoice()) setManualChoice(undefined);
+    });
+    const manualAlly = () => currentManualChoice()?.championKey;
+    const setManualAlly = (championKey: string | undefined) => {
+        const index =
+            championKey === undefined
+                ? -1
+                : allyPicks().findIndex(
+                      (pick) => pick.championKey === championKey,
+                  );
+        setManualChoice(
+            index === -1 || championKey === undefined
+                ? undefined
+                : { index, championKey },
+        );
+    };
     const manualAllies = createMemo(() =>
         ownAllyIndex() === undefined
             ? allyPicks().flatMap(({ championKey }) =>
@@ -132,9 +162,6 @@ function createMatchupChatContext() {
                 ),
             ),
     );
-    const phase = createMemo<MatchupPhase>(() =>
-        scouting.activeGame() ? "in-game" : "champ-select",
-    );
     const slots = (index: number | undefined) =>
         resolveMatchupSlots(
             allyPicks(),
@@ -147,14 +174,21 @@ function createMatchupChatContext() {
         me: scouting.myPick(),
         opponent: scouting.opponentPick(),
     }));
+    const phase = createMemo(() =>
+        matchupChatPhase(
+            scouting.activeGame(),
+            !!gameSlots().me,
+            !!gameSlots().opponent,
+        ),
+    );
     const defaultSlots = createMemo(() =>
         phase() === "in-game" ? gameSlots() : slots(selectedAllyIndex()),
     );
     const manualSlots = createMemo(() => {
-        const key = manualAlly();
-        if (phase() === "in-game" || !key || !manualAllies().includes(key))
+        const choice = currentManualChoice();
+        if (phase() === "in-game" || ownAllyIndex() !== undefined || !choice)
             return;
-        return slots(allyPicks().findIndex((pick) => pick.championKey === key));
+        return slots(choice.index);
     });
     const currentSlots = () => manualSlots() ?? defaultSlots();
     const me = () => currentSlots().me;
@@ -191,13 +225,7 @@ function createMatchupChatContext() {
         const source = `champ-select:${pair}`;
         const sourceGame = requestGameIds.get(source);
         const targetGame = scouting.gameId();
-        if (
-            sourceGame !== undefined &&
-            targetGame !== undefined &&
-            sourceGame !== targetGame
-        )
-            return;
-        return source;
+        return isCurrentDraftGame(sourceGame, targetGame) ? source : undefined;
     });
     const displayedKey = () => {
         const source = draftSource();
@@ -257,6 +285,11 @@ function createMatchupChatContext() {
             briefings().get(source)?.status === "failed";
         if (carried === current && !failedBriefing) return;
         batch(() => {
+            automaticallyAttempted = forgetBriefingAttempt(
+                automaticallyAttempted,
+                source,
+            );
+            requestGameIds.delete(source);
             if (carried !== current) setHistories(carried);
             setBriefings((states) => moveEntry(states, source, target));
             setFailed((states) => moveEntry(states, source, target));
@@ -316,11 +349,17 @@ function createMatchupChatContext() {
             briefing()?.status === "failed");
 
     const [stableKey, setStableKey] = createSignal<string>();
+    const stabilityDelay = createMemo(() =>
+        briefingStabilityDelay(
+            phase() === "in-game",
+            ownAllyIndex() !== undefined,
+        ),
+    );
     createEffect(
-        on(defaultKey, (key) => {
+        on([defaultKey, stabilityDelay], ([key, delay]) => {
             setStableKey(undefined);
             if (!key) return;
-            const timer = window.setTimeout(() => setStableKey(key), 800);
+            const timer = window.setTimeout(() => setStableKey(key), delay);
             onCleanup(() => window.clearTimeout(timer));
         }),
     );
@@ -415,9 +454,16 @@ function createMatchupChatContext() {
     }
 
     async function requestAnswer(key: string, messages: ChatMessage[]) {
-        const draftId = draftGameId();
-        if (key.startsWith("champ-select:") && draftId !== undefined)
-            requestGameIds.set(key, draftId);
+        // Record provenance only at creation, never adopt an older manual
+        // conversation just because a follow-up was sent during client sync.
+        if (key.startsWith("champ-select:") && !requests().has(key)) {
+            const draftId = syncedDraftGameId(
+                !config.disableLeagueClientIntegration,
+                ownAllyIndex(),
+                draftGameId()(),
+            );
+            if (draftId !== undefined) requestGameIds.set(key, draftId);
+        }
         const baseUrl = config.llm.baseUrl;
         const model = config.llm.model.trim();
         setRequests((current) =>
@@ -466,7 +512,8 @@ function createMatchupChatContext() {
     async function generateBriefing(key: string, automatic: boolean) {
         const input = buildInput(automatic);
         if (!input) return;
-        if (automatic) automaticallyAttempted.add(key);
+        if (automatic)
+            automaticallyAttempted = new Set(automaticallyAttempted).add(key);
         const names = buildNames()(
             (automatic ? defaultSlots() : currentSlots()).me!,
         );
@@ -550,7 +597,7 @@ function createMatchupChatContext() {
         send,
         scouting,
         registerBuildNames,
-        setDraftGameId,
+        registerDraftGameId,
         questions: () => suggestedQuestions(phase()),
     };
 }

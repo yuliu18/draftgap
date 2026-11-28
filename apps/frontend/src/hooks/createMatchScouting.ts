@@ -1,9 +1,10 @@
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { createEffect, createSignal, on, onCleanup } from "solid-js";
 import {
     GameStatus,
     inGameId,
     nextScoutingAttempt,
     ScoutingAttempt,
+    statusPollDelay,
 } from "@draftgap/core/src/scouting/match-view";
 import { ScoutingSnapshot } from "@draftgap/core/src/scouting/scouting-snapshot";
 import { clientTimeoutSnapshot } from "@draftgap/core/src/scouting/client-unreachable";
@@ -11,7 +12,6 @@ import { getGameStatus, getScoutingSnapshot } from "../api/scouting-api";
 import { getCurrentSummoner } from "../api/lcu-api";
 
 type GameScout = { snapshot?: ScoutingSnapshot; puuid?: string };
-const POLL_INTERVAL = 3000;
 type ScoutEntry = {
     attempt: ScoutingAttempt;
     data?: GameScout;
@@ -44,69 +44,88 @@ async function fetchScout(
     };
 }
 
-export function createMatchScouting(enabled: boolean) {
+export function createMatchScouting(enabled: () => boolean) {
     const [status, setStatus] = createSignal<GameStatus | null>();
     const [scout, setScout] = createSignal<{ id: number; data: GameScout }>();
     const [failed, setFailed] = createSignal(false);
     const currentId = () => (status() ? inGameId(status()!) : undefined);
     const current = () =>
         scout()?.id === currentId() ? scout()?.data : undefined;
-    let active = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    function startPolling() {
+        let active = true;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const isActive = () => active && enabled();
 
-    async function poll() {
-        try {
-            const next = await getGameStatus();
-            if (!active) return;
-            setFailed(false);
-            setStatus(next);
-            const id = next && inGameId(next);
-            if (!next || id == null) return;
-            let entry = games.get(id);
-            const data = entry?.data;
-            if (
-                !entry?.pending &&
-                !(data?.snapshot?.status === "available" && data.puuid)
-            ) {
-                const attempt = nextScoutingAttempt(
-                    next,
-                    entry?.attempt,
-                    performance.now(),
-                );
-                if (attempt) {
-                    const started: ScoutEntry = { attempt, data };
-                    games.set(id, started);
-                    started.pending = fetchScout(id, data).then((result) => {
-                        started.data = result;
-                        started.pending = undefined;
-                    });
-                    entry = started;
+        async function poll() {
+            let next: GameStatus | null | undefined;
+            try {
+                next = await getGameStatus();
+                if (!isActive()) return;
+                setFailed(false);
+                setStatus(next);
+                const id = next && inGameId(next);
+                if (!next || id == null) return;
+                let entry = games.get(id);
+                const data = entry?.data;
+                if (
+                    !entry?.pending &&
+                    !(data?.snapshot?.status === "available" && data.puuid)
+                ) {
+                    const attempt = nextScoutingAttempt(
+                        next,
+                        entry?.attempt,
+                        performance.now(),
+                    );
+                    if (attempt) {
+                        const started: ScoutEntry = { attempt, data };
+                        games.set(id, started);
+                        started.pending = fetchScout(id, data).then(
+                            (result) => {
+                                started.data = result;
+                                started.pending = undefined;
+                            },
+                        );
+                        entry = started;
+                    }
                 }
+                await entry?.pending;
+                if (
+                    isActive() &&
+                    entry?.data &&
+                    (scout()?.id !== id || scout()?.data !== entry.data)
+                ) {
+                    setScout({ id, data: entry.data });
+                }
+            } catch {
+                if (isActive()) {
+                    setStatus(undefined);
+                    setFailed(true);
+                }
+            } finally {
+                if (isActive())
+                    timer = setTimeout(
+                        () => void poll(),
+                        statusPollDelay(next),
+                    );
             }
-            await entry?.pending;
-            if (
-                active &&
-                entry?.data &&
-                (scout()?.id !== id || scout()?.data !== entry.data)
-            ) {
-                setScout({ id, data: entry.data });
-            }
-        } catch {
-            if (active) {
-                setStatus(undefined);
-                setFailed(true);
-            }
-        } finally {
-            if (active) timer = setTimeout(() => void poll(), POLL_INTERVAL);
         }
+
+        onCleanup(() => {
+            active = false;
+            clearTimeout(timer);
+        });
+        void poll();
     }
 
-    onMount(() => {
-        if (enabled) void poll();
-    });
-    onCleanup(() => {
-        active = false;
-        clearTimeout(timer);
-    });
+    createEffect(
+        on(enabled, (enabled) => {
+            if (enabled) startPolling();
+            else {
+                setStatus(undefined);
+                setScout(undefined);
+                setFailed(false);
+            }
+        }),
+    );
     return { status, current, failed };
 }

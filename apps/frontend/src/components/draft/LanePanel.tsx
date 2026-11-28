@@ -16,11 +16,16 @@ import { Dialog, DialogTrigger } from "../common/Dialog";
 import { ExplainDialog } from "../dialogs/ExplainDialog";
 import { ProButton, ProPanel, ProPanelHead } from "../common/Pro";
 
-function Portrait(props: { championKey: string | undefined; red?: boolean }) {
+function Portrait(props: {
+    championKey: string | undefined;
+    red?: boolean;
+    compact?: boolean;
+}) {
     return (
         <span
             class={cn(
                 "flex size-14 items-center justify-center overflow-hidden rounded border bg-[repeating-linear-gradient(135deg,#1b2028_0_6px,#171b21_6px_12px)]",
+                props.compact && "size-8",
                 props.red
                     ? "border-pg-red-ln"
                     : "border-pg-ac shadow-[0_0_0_1px_var(--color-pg-ac)]",
@@ -32,7 +37,7 @@ function Portrait(props: { championKey: string | undefined; red?: boolean }) {
             >
                 <ChampionIcon
                     championKey={props.championKey!}
-                    size={54}
+                    size={props.compact ? 30 : 54}
                     class="rounded-none"
                 />
             </Show>
@@ -49,7 +54,7 @@ function Stat(props: { label: string; children: JSX.Element }) {
     );
 }
 
-function ExplainSuggestionsButton() {
+function ExplainSuggestionsButton(props: { compact?: boolean }) {
     const { displayedSuggestions } = useDraftFilters();
     const { t } = useI18n();
     const [open, setOpen] = createSignal(false);
@@ -57,7 +62,7 @@ function ExplainSuggestionsButton() {
         <Dialog open={open()} onOpenChange={setOpen}>
             <DialogTrigger
                 as={ProButton}
-                size="lg"
+                size={props.compact ? "sm" : "lg"}
                 class="justify-start font-normal text-pg-mu"
             >
                 {t("draft.explain")}
@@ -111,17 +116,29 @@ export function LanePanel(props: { class?: string; compact?: boolean }) {
             <ProPanelHead
                 title={<span id="lane-title">{t("pro.lane.title")}</span>}
                 aside={focus() ? roleName(focus()!.role) : undefined}
+                class={props.compact ? "h-7" : undefined}
             />
-            <div class="min-h-0 flex-1 overflow-y-auto">
+            <div
+                class={
+                    props.compact ? undefined : "min-h-0 flex-1 overflow-y-auto"
+                }
+            >
                 <Show
                     when={focus()}
                     fallback={
-                        <div class="flex flex-col gap-2 p-4">
+                        <div
+                            class={cn(
+                                "flex flex-col gap-2 p-4",
+                                props.compact && "items-start px-3 py-2",
+                            )}
+                        >
                             <p class="text-pg-dim">
                                 {t("pro.lane.noChampion")}
                             </p>
                             <Show when={team() === "ally"}>
-                                <ExplainSuggestionsButton />
+                                <ExplainSuggestionsButton
+                                    compact={props.compact}
+                                />
                             </Show>
                         </div>
                     }
@@ -130,68 +147,86 @@ export function LanePanel(props: { class?: string; compact?: boolean }) {
                         <div
                             class={cn(
                                 "flex flex-col gap-4 p-4",
-                                props.compact && "gap-2 px-3 py-2",
+                                props.compact && "gap-1 px-3 py-1.5",
                             )}
                         >
-                            <div class="flex items-center justify-between">
-                                <Portrait championKey={current().championKey} />
+                            <div
+                                class={cn(
+                                    "flex items-center justify-between",
+                                    props.compact && "justify-start gap-2",
+                                )}
+                            >
+                                <Portrait
+                                    championKey={current().championKey}
+                                    compact={props.compact}
+                                />
                                 <span class="text-pg-dim">
                                     {t("pro.lane.vs")}
                                 </span>
                                 <Portrait
                                     championKey={matchup()?.opponentKey}
+                                    compact={props.compact}
                                     red
                                 />
                             </div>
-                            <Show
-                                when={matchup()}
-                                fallback={
-                                    <p class="text-pg-dim">
-                                        {t("pro.lane.noOpponent")}
-                                    </p>
-                                }
-                            >
-                                {(lane) => (
-                                    <dl>
-                                        <Show
-                                            when={lane().winrate !== undefined}
-                                        >
-                                            <Stat label={t("pro.lane.wr")}>
-                                                {formatPercent(
-                                                    lane().winrate!,
-                                                    1,
-                                                    localeTag(),
-                                                )}
-                                            </Stat>
-                                        </Show>
-                                        <Show when={lane().delta !== undefined}>
-                                            <Stat label={t("pro.lane.delta")}>
-                                                <span
-                                                    class={signClass(
-                                                        lane().delta,
-                                                    )}
-                                                >
-                                                    {formatSigned(
-                                                        lane().delta!,
+                            <Show when={!props.compact}>
+                                <Show
+                                    when={matchup()}
+                                    fallback={
+                                        <p class="text-pg-dim">
+                                            {t("pro.lane.noOpponent")}
+                                        </p>
+                                    }
+                                >
+                                    {(lane) => (
+                                        <dl>
+                                            <Show
+                                                when={
+                                                    lane().winrate !== undefined
+                                                }
+                                            >
+                                                <Stat label={t("pro.lane.wr")}>
+                                                    {formatPercent(
+                                                        lane().winrate!,
                                                         1,
                                                         localeTag(),
                                                     )}
-                                                </span>
-                                            </Stat>
-                                        </Show>
-                                    </dl>
-                                )}
+                                                </Stat>
+                                            </Show>
+                                            <Show
+                                                when={
+                                                    lane().delta !== undefined
+                                                }
+                                            >
+                                                <Stat
+                                                    label={t("pro.lane.delta")}
+                                                >
+                                                    <span
+                                                        class={signClass(
+                                                            lane().delta,
+                                                        )}
+                                                    >
+                                                        {formatSigned(
+                                                            lane().delta!,
+                                                            1,
+                                                            localeTag(),
+                                                        )}
+                                                    </span>
+                                                </Stat>
+                                            </Show>
+                                        </dl>
+                                    )}
+                                </Show>
                             </Show>
                             <div
                                 class={cn(
                                     "flex flex-col gap-2",
-                                    props.compact &&
-                                        "order-first flex-row flex-wrap",
+                                    props.compact && "flex-row items-center",
                                 )}
                             >
                                 <ProButton
                                     variant="primary"
-                                    size="lg"
+                                    size={props.compact ? "sm" : "lg"}
                                     onClick={() =>
                                         openBuild(
                                             current().championKey,
@@ -204,10 +239,12 @@ export function LanePanel(props: { class?: string; compact?: boolean }) {
                                     })}
                                 </ProButton>
                                 <Show when={team() === "ally"}>
-                                    <ExplainSuggestionsButton />
+                                    <ExplainSuggestionsButton
+                                        compact={props.compact}
+                                    />
                                 </Show>
                             </div>
-                            <Show when={team() === "ally"}>
+                            <Show when={!props.compact && team() === "ally"}>
                                 <div>
                                     <h3 class="flex h-8 items-center border-b border-pg-ln text-xs font-semibold text-pg-mu">
                                         {t("pro.lane.latest", {

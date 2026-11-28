@@ -17,6 +17,11 @@ export function inGameId({ phase, gameId }: GameStatus) {
         : undefined;
 }
 
+// null means the client was not running; a failed probe uses the normal cadence.
+export function statusPollDelay(status: GameStatus | null | undefined) {
+    return status === null ? 10_000 : 3000;
+}
+
 export type ScoutingAttempt = { count: number; startedAt: number };
 
 export function nextScoutingAttempt(
