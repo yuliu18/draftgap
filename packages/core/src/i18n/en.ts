@@ -107,6 +107,7 @@ export const en = {
     "matchupChat.generateBriefing": "Generate briefing",
     "matchupChat.title": "Matchup",
     "matchupChat.heading": "Matchup: {me} vs {opponent}",
+    "matchupChat.waitingForGame": "Waiting to confirm your in-game matchup…",
     "matchupChat.waitingForChampion": "Pick your champion to start the chat.",
     "matchupChat.waitingForRole": "Waiting to determine {champion}’s role.",
     "matchupChat.waitingForOpponent":
@@ -607,7 +608,6 @@ export const en = {
     "pro.lane.delta": "Matchup Δ",
     "pro.lane.noChampion": "No option to compare yet.",
     "pro.lane.noOpponent": "The lane opponent is not known yet.",
-    "pro.lane.ask": "Ask about the matchup…",
     "pro.lane.latest": "Latest with {name}",
     "pro.lane.noGames": "No stored games with {name}.",
     "pro.win": "Win",

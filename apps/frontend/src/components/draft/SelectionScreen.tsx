@@ -26,6 +26,7 @@ import { FilterMenu } from "./FilterMenu";
 import { AnalyzeHoverToggle } from "./AnalyzeHoverToggle";
 import { CompositionPanel } from "./CompositionPanel";
 import { LanePanel } from "./LanePanel";
+import { MatchupChatPanel } from "../match/MatchupChatPanel";
 import { ProButton, ProPanel, ProPanelHead, Seg } from "../common/Pro";
 
 const FORM_GAMES = 10;
@@ -233,6 +234,7 @@ function OptionsPanel(props: { class?: string }) {
 
 export function SelectionScreen() {
     const { currentDraftView, setCurrentDraftView } = useDraftView();
+    const { isDesktop } = useMedia();
     const { t } = useI18n();
 
     return (
@@ -244,7 +246,17 @@ export function SelectionScreen() {
                     <div class="flex min-h-0 flex-1 gap-4 p-4">
                         <CompositionPanel class="hidden w-[280px] shrink-0 min-[1100px]:flex" />
                         <OptionsPanel class="min-w-0 flex-1" />
-                        <LanePanel class="hidden w-[320px] shrink-0 min-[1100px]:flex" />
+                        <Show
+                            when={isDesktop}
+                            fallback={
+                                <LanePanel class="hidden w-[320px] shrink-0 min-[1100px]:flex" />
+                            }
+                        >
+                            <aside class="flex w-[340px] min-w-0 shrink-0 flex-col gap-3">
+                                <LanePanel compact class="max-h-44 shrink-0" />
+                                <MatchupChatPanel class="min-h-0 flex-1" />
+                            </aside>
+                        </Show>
                     </div>
                 }
             >

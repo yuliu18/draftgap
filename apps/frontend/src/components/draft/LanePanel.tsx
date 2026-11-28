@@ -1,11 +1,10 @@
-import { For, JSX, Show, createMemo } from "solid-js";
+import { For, JSX, Show, createMemo, createSignal } from "solid-js";
 import { format } from "date-fns";
 import { useDraftFilters } from "../../contexts/DraftFiltersContext";
 import { useDataset } from "../../contexts/DatasetContext";
 import { useI18n } from "../../contexts/I18nContext";
 import { useUser } from "../../contexts/UserContext";
 import { usePersonal } from "../../contexts/PersonalContext";
-import { useMedia } from "../../hooks/useMedia";
 import { useOpenBuild } from "../../hooks/useOpenBuild";
 import { createFocusSuggestion } from "../../hooks/createFocusSuggestion";
 import { championName } from "../../utils/i18n";
@@ -15,7 +14,6 @@ import { cn } from "../../utils/style";
 import { ChampionIcon } from "../icons/ChampionIcon";
 import { Dialog, DialogTrigger } from "../common/Dialog";
 import { ExplainDialog } from "../dialogs/ExplainDialog";
-import { DraftMatchupChat } from "../match/MatchupChatPanel";
 import { ProButton, ProPanel, ProPanelHead } from "../common/Pro";
 
 function Portrait(props: { championKey: string | undefined; red?: boolean }) {
@@ -54,8 +52,9 @@ function Stat(props: { label: string; children: JSX.Element }) {
 function ExplainSuggestionsButton() {
     const { displayedSuggestions } = useDraftFilters();
     const { t } = useI18n();
+    const [open, setOpen] = createSignal(false);
     return (
-        <Dialog>
+        <Dialog open={open()} onOpenChange={setOpen}>
             <DialogTrigger
                 as={ProButton}
                 size="lg"
@@ -63,17 +62,18 @@ function ExplainSuggestionsButton() {
             >
                 {t("draft.explain")}
             </DialogTrigger>
-            <ExplainDialog suggestions={displayedSuggestions()} />
+            <Show when={open()}>
+                <ExplainDialog suggestions={displayedSuggestions()} />
+            </Show>
         </Dialog>
     );
 }
 
-export function LanePanel(props: { class?: string }) {
+export function LanePanel(props: { class?: string; compact?: boolean }) {
     const { dataset, dataset30Days } = useDataset();
     const { t, roleName, localeTag, dateLocale } = useI18n();
     const { config } = useUser();
     const { matches } = usePersonal();
-    const { isDesktop } = useMedia();
     const openBuild = useOpenBuild();
 
     const { team, enemyComp, focus } = createFocusSuggestion();
@@ -113,18 +113,6 @@ export function LanePanel(props: { class?: string }) {
                 aside={focus() ? roleName(focus()!.role) : undefined}
             />
             <div class="min-h-0 flex-1 overflow-y-auto">
-                <Show when={isDesktop}>
-                    <Dialog>
-                        <DialogTrigger
-                            as={ProButton}
-                            size="lg"
-                            class="mx-4 mt-4 justify-start font-normal text-pg-mu"
-                        >
-                            {t("pro.lane.ask")}
-                        </DialogTrigger>
-                        <DraftMatchupChat />
-                    </Dialog>
-                </Show>
                 <Show
                     when={focus()}
                     fallback={
@@ -139,7 +127,12 @@ export function LanePanel(props: { class?: string }) {
                     }
                 >
                     {(current) => (
-                        <div class="flex flex-col gap-4 p-4">
+                        <div
+                            class={cn(
+                                "flex flex-col gap-4 p-4",
+                                props.compact && "gap-2 px-3 py-2",
+                            )}
+                        >
                             <div class="flex items-center justify-between">
                                 <Portrait championKey={current().championKey} />
                                 <span class="text-pg-dim">
@@ -189,7 +182,13 @@ export function LanePanel(props: { class?: string }) {
                                     </dl>
                                 )}
                             </Show>
-                            <div class="flex flex-col gap-2">
+                            <div
+                                class={cn(
+                                    "flex flex-col gap-2",
+                                    props.compact &&
+                                        "order-first flex-row flex-wrap",
+                                )}
+                            >
                                 <ProButton
                                     variant="primary"
                                     size="lg"

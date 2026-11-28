@@ -1,5 +1,10 @@
 import {
     JSXElement,
+    batch,
+    createEffect,
+    on,
+    onCleanup,
+    untrack,
     createContext,
     createMemo,
     createResource,
@@ -26,6 +31,12 @@ import {
     toChatMessages,
 } from "@draftgap/core/src/llm/matchup-chat";
 import { buildMatchupBriefing } from "@draftgap/core/src/llm/matchup-briefing";
+import {
+    carryMatchupHistory,
+    shouldAutoBrief,
+} from "@draftgap/core/src/llm/matchup-session";
+import { createMatchChatScouting } from "../components/match/createMatchChatScouting";
+import { useMedia } from "../hooks/useMedia";
 import {
     resolveMatchupSlots,
     selectAllyMatchupPick,
@@ -63,19 +74,18 @@ function createMatchupChatContext() {
     const { isConfigured } = useLlm();
     const { readAnswer, errorText } = useLlmResponse();
 
-    // Overrides; when unset the matchup follows the draft state.
-    const [myOverride, setMyOverride] = createSignal<Slot>();
-    const [opponentOverride, setOpponentOverride] = createSignal<Slot>();
-    const [phaseOverride, setPhaseOverride] = createSignal<MatchupPhase>();
-    const [gameIdOverride, setGameIdOverride] = createSignal<number>();
-
-    const [rosterOverride, setRosterOverride] =
-        createSignal<MatchupChatInput["others"]>();
-    const [playersOverride, setPlayersOverride] =
-        createSignal<MatchupChatInput["players"]>();
-    const [histories, setHistories] = createSignal(
-        new Map<string, readonly ChatTurn[]>(),
-    );
+    const { isDesktop } = useMedia();
+    const scouting = createMatchChatScouting();
+    const [buildNames, setBuildNames] = createSignal<
+        (slot: Slot) => readonly string[]
+    >(() => []);
+    const registerBuildNames = (names: (slot: Slot) => readonly string[]) =>
+        setBuildNames(() => names);
+    const [draftGameId, setDraftGameId] = createSignal<number>();
+    const requestGameIds = new Map<string, number>();
+    const [histories, setHistories] = createSignal<
+        ReadonlyMap<string, readonly ChatTurn[]>
+    >(new Map<string, readonly ChatTurn[]>());
     type Briefing =
         | { status: "loading" | "done" }
         | { status: "failed"; error: unknown };
@@ -91,6 +101,7 @@ function createMatchupChatContext() {
         new Map<string, LlmRequestDetails>(),
     );
     const busy = () => pending() !== undefined;
+    const automaticallyAttempted = new Set<string>();
 
     const allyPicks = createMemo(() =>
         allyTeam.map((pick) => ({
@@ -106,15 +117,10 @@ function createMatchupChatContext() {
               )
             : [],
     );
-    const selectedAllyIndex = () => {
-        const key = manualAlly();
-        if (key !== undefined && manualAllies().includes(key)) {
-            return allyPicks().findIndex((pick) => pick.championKey === key);
-        }
-        return selection.type === "pick" && selection.team === "ally"
+    const selectedAllyIndex = () =>
+        selection.type === "pick" && selection.team === "ally"
             ? selection.index
             : undefined;
-    };
     // The predicted composition can include hovers; only locked enemies count.
     const lockedEnemyComp = createMemo(
         () =>
@@ -126,53 +132,89 @@ function createMatchupChatContext() {
                 ),
             ),
     );
-    const matchup = createMemo(() => {
-        const mine = myOverride();
-        return resolveMatchupSlots(
-            mine ? [mine] : allyPicks(),
-            mine ? 0 : ownAllyIndex(),
-            mine ? undefined : selectedAllyIndex(),
+    const phase = createMemo<MatchupPhase>(() =>
+        scouting.activeGame() ? "in-game" : "champ-select",
+    );
+    const slots = (index: number | undefined) =>
+        resolveMatchupSlots(
+            allyPicks(),
+            ownAllyIndex(),
+            index,
             allyTeamComp(),
             lockedEnemyComp(),
         );
-    });
-    const me = () => matchup().me;
-    const myChampionKey = () =>
-        myOverride()?.championKey ??
-        selectAllyMatchupPick(
-            allyPicks(),
-            ownAllyIndex(),
-            selectedAllyIndex(),
-            allyTeamComp(),
-            lockedEnemyComp(),
-        )?.championKey;
-    const opponent = () => opponentOverride() ?? matchup().opponent;
-
-    const phase = createMemo<MatchupPhase>(
-        () => phaseOverride() ?? (draftFinished() ? "in-game" : "champ-select"),
+    const gameSlots = createMemo(() => ({
+        me: scouting.myPick(),
+        opponent: scouting.opponentPick(),
+    }));
+    const defaultSlots = createMemo(() =>
+        phase() === "in-game" ? gameSlots() : slots(selectedAllyIndex()),
     );
-
-    const matchupKey = createMemo(() => {
-        const a = me();
-        const b = opponent();
-        const currentPhase = phaseOverride();
-        if (!a || !b || !currentPhase) return;
-        const pair = `${a.championKey}:${a.role}:${b.championKey}:${b.role}`;
-        if (currentPhase === "champ-select") return `${currentPhase}:${pair}`;
-        // Without a game id the chat still works, keyed by the pair alone.
-        const gameId = gameIdOverride();
-        return gameId === undefined
-            ? `${currentPhase}:${pair}`
-            : `${currentPhase}:${gameId}:${pair}`;
+    const manualSlots = createMemo(() => {
+        const key = manualAlly();
+        if (phase() === "in-game" || !key || !manualAllies().includes(key))
+            return;
+        return slots(allyPicks().findIndex((pick) => pick.championKey === key));
     });
+    const currentSlots = () => manualSlots() ?? defaultSlots();
+    const me = () => currentSlots().me;
+    const opponent = () => currentSlots().opponent;
+    const defaultMyChampion = () =>
+        defaultSlots().me?.championKey ??
+        (phase() === "champ-select"
+            ? selectAllyMatchupPick(
+                  allyPicks(),
+                  ownAllyIndex(),
+                  selectedAllyIndex(),
+                  allyTeamComp(),
+                  lockedEnemyComp(),
+              )?.championKey
+            : undefined);
+    const myChampionKey = () =>
+        manualSlots() ? manualAlly() : defaultMyChampion();
+    const pairFor = ({ me, opponent }: { me?: Slot; opponent?: Slot }) =>
+        me && opponent
+            ? `${me.championKey}:${me.role}:${opponent.championKey}:${opponent.role}`
+            : undefined;
+    const keyFor = (pair: string | undefined) => {
+        if (!pair) return;
+        const id = scouting.gameId();
+        return phase() === "in-game" && id !== undefined
+            ? `in-game:${id}:${pair}`
+            : `${phase()}:${pair}`;
+    };
+    const defaultKey = createMemo(() => keyFor(pairFor(defaultSlots())));
+    const matchupKey = createMemo(() => keyFor(pairFor(currentSlots())));
+    const draftSource = createMemo(() => {
+        const pair = pairFor(gameSlots());
+        if (phase() !== "in-game" || !pair) return;
+        const source = `champ-select:${pair}`;
+        const sourceGame = requestGameIds.get(source);
+        const targetGame = scouting.gameId();
+        if (
+            sourceGame !== undefined &&
+            targetGame !== undefined &&
+            sourceGame !== targetGame
+        )
+            return;
+        return source;
+    });
+    const displayedKey = () => {
+        const source = draftSource();
+        return source &&
+            pending()?.key === source &&
+            !histories().get(matchupKey() ?? "")?.length
+            ? source
+            : matchupKey();
+    };
     const isReady = () => matchupKey() !== undefined;
-    const lastRequest = () => requests().get(matchupKey() ?? "");
-    const briefing = () => briefings().get(matchupKey() ?? "");
-    const failedQuestion = () => failed().get(matchupKey() ?? "");
+    const lastRequest = () => requests().get(displayedKey() ?? "");
+    const briefing = () => briefings().get(displayedKey() ?? "");
+    const failedQuestion = () => failed().get(displayedKey() ?? "");
     const question = () => {
         const current = pending();
         return (
-            (current?.key === matchupKey() ? current?.question : undefined) ??
+            (current?.key === displayedKey() ? current?.question : undefined) ??
             failedQuestion()?.question
         );
     };
@@ -186,58 +228,108 @@ function createMatchupChatContext() {
     };
 
     const emptyHistory: readonly ChatTurn[] = [];
-    const history = () => histories().get(matchupKey() ?? "") ?? emptyHistory;
+    const history = () => histories().get(displayedKey() ?? "") ?? emptyHistory;
     const setHistory = (key: string, turns: readonly ChatTurn[]) =>
         setHistories((current) => new Map(current).set(key, turns));
+
+    function moveEntry<T>(
+        current: Map<string, T>,
+        source: string,
+        target: string,
+    ) {
+        const value = current.get(source);
+        if (value === undefined) return current;
+        const next = new Map(current);
+        next.delete(source);
+        if (!next.has(target)) next.set(target, value);
+        return next;
+    }
+
+    createEffect(() => {
+        const source = draftSource();
+        const target = defaultKey();
+        if (!source || !target || pending()?.key === source) return;
+        const current = histories();
+        const carried = carryMatchupHistory(current, source, target);
+        const failedBriefing =
+            !current.get(target)?.length &&
+            !briefings().has(target) &&
+            briefings().get(source)?.status === "failed";
+        if (carried === current && !failedBriefing) return;
+        batch(() => {
+            if (carried !== current) setHistories(carried);
+            setBriefings((states) => moveEntry(states, source, target));
+            setFailed((states) => moveEntry(states, source, target));
+            setRequests((states) => moveEntry(states, source, target));
+        });
+    });
 
     const championName = (key: string) =>
         dataset()?.championData[key]?.name ?? key;
 
-    const kitFor = (slot: () => Slot | undefined) => {
+    const kitFor = (key: () => string | undefined) => {
         const source = createMemo(() => {
-            if (!phaseOverride() || !isConfigured()) return;
-            const version = dataset()?.version;
-            const pick = slot();
-            const id = pick && dataset()?.championData[pick.championKey]?.id;
-            return version && id
-                ? { version, id, locale: config.language }
+            if (!isDesktop || !isConfigured()) return;
+            const data = dataset();
+            const championKey = key();
+            const id = championKey && data?.championData[championKey]?.id;
+            return data && id
+                ? `${data.version}:${config.language}:${id}`
                 : undefined;
         });
-        const [kit] = createResource(source, ({ version, id, locale }) =>
-            loadChampionKit(version, locale, id),
-        );
+        const [kit] = createResource(source, (value) => {
+            const [version, locale, id] = value.split(":");
+            return loadChampionKit(version, locale, id);
+        });
         return {
-            value: () => (source() ? kit() : undefined),
+            value: () => (source() && !kit.loading ? kit() : undefined),
             loading: () => kit.loading,
         };
     };
-    // eslint-disable-next-line solid/reactivity
-    const myKit = kitFor(() => me());
-    // eslint-disable-next-line solid/reactivity
-    const opponentKit = kitFor(() => opponent());
-    const kitsLoading = () => myKit.loading() || opponentKit.loading();
+    // kitFor tracks its accessor in the resource source memo.
+    /* eslint-disable solid/reactivity */
+    const defaultMyKit = kitFor(defaultMyChampion);
+    const defaultOpponentKit = kitFor(
+        () => defaultSlots().opponent?.championKey,
+    );
+    const manualMyKit = kitFor(() =>
+        manualSlots() ? manualAlly() : undefined,
+    );
+    const manualOpponentKit = kitFor(
+        () => manualSlots()?.opponent?.championKey,
+    );
+    /* eslint-enable solid/reactivity */
+    const myKit = () => (manualSlots() ? manualMyKit : defaultMyKit);
+    const opponentKit = () =>
+        manualSlots() ? manualOpponentKit : defaultOpponentKit;
+    const kitsLoading = () => myKit().loading() || opponentKit().loading();
 
-    const briefingReady = () =>
-        isReady() && isConfigured() && !kitsLoading() && !busy();
     const kitsUnavailable = () =>
         !kitsLoading() &&
-        (myKit.value() === undefined || opponentKit.value() === undefined);
-    const newBriefing = () => !briefing() && history().length === 0;
+        (myKit().value() === undefined || opponentKit().value() === undefined);
     const manualBriefingReady = () =>
-        briefingReady() && (newBriefing() || briefing()?.status === "failed");
-    const autoBriefingKey = () =>
-        config.llm.autoBriefing !== false &&
-        briefingReady() &&
-        !kitsUnavailable() &&
-        newBriefing() &&
-        !failedQuestion()
-            ? matchupKey()
-            : undefined;
+        isReady() &&
+        isConfigured() &&
+        !kitsLoading() &&
+        !busy() &&
+        ((!briefing() && history().length === 0) ||
+            briefing()?.status === "failed");
 
-    function buildInput(): MatchupChatInput | undefined {
+    const [stableKey, setStableKey] = createSignal<string>();
+    createEffect(
+        on(defaultKey, (key) => {
+            setStableKey(undefined);
+            if (!key) return;
+            const timer = window.setTimeout(() => setStableKey(key), 800);
+            onCleanup(() => window.clearTimeout(timer));
+        }),
+    );
+
+    function buildInput(automatic = false): MatchupChatInput | undefined {
         const data = dataset();
-        const mine = me();
-        const theirs = opponent();
+        const { me: mine, opponent: theirs } = automatic
+            ? defaultSlots()
+            : currentSlots();
         if (!data || !mine || !theirs) return undefined;
 
         // The current-patch dataset can omit a role's matchup table.
@@ -288,8 +380,16 @@ function createMatchupChatContext() {
 
         return {
             phase: phase(),
-            me: side(mine, myKit.value(), stats.mine),
-            opponent: side(theirs, opponentKit.value(), stats.theirs),
+            me: side(
+                mine,
+                (automatic ? defaultMyKit : myKit()).value(),
+                stats.mine,
+            ),
+            opponent: side(
+                theirs,
+                (automatic ? defaultOpponentKit : opponentKit()).value(),
+                stats.theirs,
+            ),
             matchup: stats.matchup,
             player: pick
                 ? {
@@ -301,12 +401,12 @@ function createMatchupChatContext() {
                 : undefined,
             others:
                 phase() === "in-game"
-                    ? (rosterOverride() ?? {
+                    ? (scouting.chatRoster() ?? {
                           allies: others(allyTeam, mine),
                           enemies: others(opponentTeam, theirs),
                       })
                     : undefined,
-            players: phase() === "in-game" ? playersOverride() : undefined,
+            players: phase() === "in-game" ? scouting.chatPlayers() : undefined,
             responseLanguage: llmResponseLanguage(
                 config.llm.responseLanguage,
                 config.language,
@@ -315,6 +415,9 @@ function createMatchupChatContext() {
     }
 
     async function requestAnswer(key: string, messages: ChatMessage[]) {
+        const draftId = draftGameId();
+        if (key.startsWith("champ-select:") && draftId !== undefined)
+            requestGameIds.set(key, draftId);
         const baseUrl = config.llm.baseUrl;
         const model = config.llm.model.trim();
         setRequests((current) =>
@@ -360,20 +463,13 @@ function createMatchupChatContext() {
         }
     }
 
-    async function generateBriefing(
-        names: readonly string[],
-        mode: "automatic" | "manual",
-    ) {
-        const key = matchupKey();
-        if (
-            !key ||
-            (mode === "automatic"
-                ? autoBriefingKey() !== key
-                : !manualBriefingReady())
-        )
-            return;
-        const input = buildInput();
+    async function generateBriefing(key: string, automatic: boolean) {
+        const input = buildInput(automatic);
         if (!input) return;
+        if (automatic) automaticallyAttempted.add(key);
+        const names = buildNames()(
+            (automatic ? defaultSlots() : currentSlots()).me!,
+        );
         const messages = buildMatchupBriefing(input, names);
         const setBriefing = (state: Briefing) =>
             setBriefings((current) => new Map(current).set(key, state));
@@ -397,6 +493,39 @@ function createMatchupChatContext() {
         }
     }
 
+    function generateManualBriefing() {
+        const key = matchupKey();
+        if (key && manualBriefingReady()) return generateBriefing(key, false);
+    }
+
+    createEffect(() => {
+        const key = defaultKey();
+        const source = draftSource();
+        const current = histories();
+        const states = briefings();
+        if (!isDesktop || !key || automaticallyAttempted.has(key)) return;
+        // Don't race the carry-over effect on the first in-game update.
+        if (source && (current.get(source)?.length || states.has(source)))
+            return;
+        if (
+            shouldAutoBrief({
+                ready: true,
+                configured: isConfigured(),
+                setting: config.llm.autoBriefing,
+                kitsLoaded:
+                    !!defaultMyKit.value() && !!defaultOpponentKit.value(),
+                busy: busy(),
+                briefingState: states.get(key)?.status,
+                historyEmpty: !current.get(key)?.length && !failed().has(key),
+                keyStable: stableKey() === key,
+                draftComplete: draftFinished(),
+                inGame: phase() === "in-game",
+            })
+        ) {
+            untrack(() => void generateBriefing(key, true));
+        }
+    });
+
     return {
         me,
         myChampionKey,
@@ -417,15 +546,11 @@ function createMatchupChatContext() {
         briefingError,
         manualBriefingReady,
         kitsUnavailable,
-        autoBriefingKey,
-        generateBriefing,
+        generateManualBriefing,
         send,
-        setMe: setMyOverride,
-        setOpponent: setOpponentOverride,
-        setPhase: setPhaseOverride,
-        setGameId: setGameIdOverride,
-        setRoster: setRosterOverride,
-        setPlayers: setPlayersOverride,
+        scouting,
+        registerBuildNames,
+        setDraftGameId,
         questions: () => suggestedQuestions(phase()),
     };
 }

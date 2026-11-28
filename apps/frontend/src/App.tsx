@@ -10,6 +10,9 @@ import { UpdateDialog } from "./components/dialogs/UpdateDialog";
 import { useDraftAnalysis } from "./contexts/DraftAnalysisContext";
 import { ChampionDraftAnalysisDialog } from "./components/dialogs/ChampionDraftAnalysisDialog";
 import { useI18n } from "./contexts/I18nContext";
+import { useBuild } from "./contexts/BuildContext";
+import { useMatchupChat } from "./contexts/MatchupChatContext";
+import { itemName, runeName } from "./utils/i18n";
 import { TopBar } from "./components/shell/TopBar";
 import { MatchScreen } from "./components/match/MatchScreen";
 import { SelectionScreen } from "./components/draft/SelectionScreen";
@@ -22,8 +25,39 @@ const App: Component = () => {
     const { dataset, isLoaded } = useDataset();
     const { analysisPick, setAnalysisPick, showAnalysisPick } =
         useDraftAnalysis();
-    const { startLolClientIntegration, stopLolClientIntegration } =
-        useLolClient();
+    const {
+        champSelectSession,
+        startLolClientIntegration,
+        stopLolClientIntegration,
+    } = useLolClient();
+
+    const { recommendedBuild } = useBuild();
+    const { registerBuildNames, setDraftGameId } = useMatchupChat();
+    createEffect(() => {
+        setDraftGameId(champSelectSession.gameId || undefined);
+    });
+    registerBuildNames((mine) => {
+        const recommendation = recommendedBuild();
+        const data = dataset();
+        if (!recommendation?.available || !data) return [];
+        const build = recommendation.build;
+        if (build.championKey !== mine.championKey || build.role !== mine.role)
+            return [];
+        const ids = [
+            ...(build.startingItems?.choice.value ?? []),
+            ...build.coreItems.map((slot) => slot.choice.value),
+            ...(build.boots ? [build.boots.choice.value] : []),
+        ];
+        const names = ids.flatMap((id) => {
+            const item = data.itemData[id];
+            return item ? [itemName(item, config)] : [];
+        });
+        const keystone = build.runes?.primary[0]?.choice.value;
+        const rune =
+            keystone === undefined ? undefined : data.runeData[keystone];
+        if (rune) names.push(runeName(rune, config));
+        return [...new Set(names)];
+    });
 
     createEffect(() => {
         if (config.disableLeagueClientIntegration) {

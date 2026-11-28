@@ -1,52 +1,30 @@
-import {
-    For,
-    Show,
-    batch,
-    createEffect,
-    createSignal,
-    on,
-    onCleanup,
-    onMount,
-    untrack,
-} from "solid-js";
+import { For, Show, createEffect, createSignal, on } from "solid-js";
 import { MessageKey } from "@draftgap/core/src/i18n/messages";
-import { Role } from "@draftgap/core/src/models/Role";
-import {
-    MatchupChatInput,
-    MatchupPhase,
-} from "@draftgap/core/src/llm/matchup-chat";
 import { useMatchupChat } from "../../contexts/MatchupChatContext";
 import { useI18n } from "../../contexts/I18nContext";
 import { useDataset } from "../../contexts/DatasetContext";
 import { useUser } from "../../contexts/UserContext";
-import { useBuild } from "../../contexts/BuildContext";
-import { championName, itemName, runeName } from "../../utils/i18n";
+import { championName } from "../../utils/i18n";
 import { ProButton, ProPanel, ProPanelHead } from "../common/Pro";
-import { DialogContent, DialogTitle } from "../common/Dialog";
 import { LlmRequestDisclosure } from "../dialogs/ExplainDialog";
 
-type Pick = { championKey: string; role: Role };
-
-export function MatchupChatPanel(props: {
-    class?: string;
-    me?: Pick;
-    opponent?: Pick;
-    phase: MatchupPhase;
-    gameId?: number;
-    roster?: MatchupChatInput["others"];
-    players?: MatchupChatInput["players"];
-    loading?: boolean;
-}) {
+export function MatchupChatPanel(props: { class?: string; loading?: boolean }) {
     const chat = useMatchupChat();
     const { t, roleName } = useI18n();
     const { dataset } = useDataset();
     const { config } = useUser();
     const [text, setText] = createSignal("");
-    const { recommendedBuild } = useBuild();
-    const [pageVisible, setPageVisible] = createSignal(!document.hidden);
-    const [panelVisible, setPanelVisible] = createSignal(false);
-    let panel: HTMLElement | undefined;
     let configNotice: HTMLParagraphElement | undefined;
+    let log: HTMLDivElement | undefined;
+    createEffect(
+        on([chat.history, chat.question], ([, question], previous) => {
+            if (question || previous?.[1]) {
+                queueMicrotask(() => {
+                    if (log) log.scrollTop = log.scrollHeight;
+                });
+            }
+        }),
+    );
     const blocked = () => !chat.isReady() || chat.kitsLoading();
     const enabled = () => chat.isConfigured() && !chat.busy() && !blocked();
     const automaticAlly = () =>
@@ -56,6 +34,7 @@ export function MatchupChatPanel(props: {
         return champ ? championName(champ, config) : key;
     };
     const waitingMessage = () => {
+        if (chat.phase() === "in-game") return t("matchupChat.waitingForGame");
         const mine = chat.me();
         if (mine) {
             return t("matchupChat.waitingForOpponent", {
@@ -68,90 +47,6 @@ export function MatchupChatPanel(props: {
             ? t("matchupChat.waitingForChampion")
             : t("matchupChat.waitingForRole", { champion: name(key) });
     };
-    createEffect(() =>
-        batch(() => {
-            chat.setMe(props.me);
-            chat.setOpponent(props.opponent);
-            chat.setPhase(props.phase);
-            chat.setGameId(props.gameId);
-            chat.setRoster(props.roster);
-            chat.setPlayers(props.players);
-        }),
-    );
-    onCleanup(() =>
-        batch(() => {
-            chat.setMe(undefined);
-            chat.setOpponent(undefined);
-            chat.setPhase(undefined);
-            chat.setGameId(undefined);
-            chat.setRoster(undefined);
-            chat.setPlayers(undefined);
-            chat.setManualAlly(undefined);
-        }),
-    );
-
-    function buildNames() {
-        const recommendation = recommendedBuild();
-        const mine = chat.me();
-        const data = dataset();
-        if (!recommendation?.available || !mine || !data) return [];
-        const build = recommendation.build;
-        if (build.championKey !== mine.championKey || build.role !== mine.role)
-            return [];
-        const ids = [
-            ...(build.startingItems?.choice.value ?? []),
-            ...build.coreItems.map((slot) => slot.choice.value),
-            ...(build.boots ? [build.boots.choice.value] : []),
-        ];
-        const names = ids.flatMap((id) => {
-            const item = data.itemData[id];
-            return item ? [itemName(item, config)] : [];
-        });
-        const keystone = build.runes?.primary[0]?.choice.value;
-        const rune =
-            keystone === undefined ? undefined : data.runeData[keystone];
-        if (rune) names.push(runeName(rune, config));
-        return [...new Set(names)];
-    }
-
-    onMount(() => {
-        const updateVisibility = () => setPageVisible(!document.hidden);
-        document.addEventListener("visibilitychange", updateVisibility);
-        const observer = new IntersectionObserver((entries) => {
-            setPanelVisible(entries.at(-1)?.isIntersecting ?? false);
-        });
-        if (panel) observer.observe(panel);
-        onCleanup(() => {
-            observer.disconnect();
-            document.removeEventListener("visibilitychange", updateVisibility);
-        });
-    });
-    createEffect(
-        on(
-            () =>
-                pageVisible() && panelVisible()
-                    ? chat.autoBriefingKey()
-                    : undefined,
-            (key) => {
-                if (!key) return;
-                const timer = window.setTimeout(() => {
-                    if (
-                        document.hidden ||
-                        !untrack(panelVisible) ||
-                        untrack(chat.autoBriefingKey) !== key ||
-                        !panel?.getClientRects().length ||
-                        panel.checkVisibility?.({
-                            checkVisibilityCSS: true,
-                        }) === false
-                    )
-                        return;
-                    void chat.generateBriefing(buildNames(), "automatic");
-                }, 2000);
-                onCleanup(() => window.clearTimeout(timer));
-            },
-        ),
-    );
-
     function submit(question?: string) {
         if (!chat.isConfigured()) {
             configNotice?.focus();
@@ -164,11 +59,7 @@ export function MatchupChatPanel(props: {
     }
 
     return (
-        <ProPanel
-            ref={panel}
-            class={props.class}
-            aria-label={t("matchupChat.title")}
-        >
+        <ProPanel class={props.class} aria-label={t("matchupChat.title")}>
             <ProPanelHead
                 title={
                     chat.isReady()
@@ -180,7 +71,7 @@ export function MatchupChatPanel(props: {
                 }
                 aside={
                     <span class="rounded border border-pg-ln2 bg-pg-s2 px-2 py-0.5">
-                        {props.phase === "champ-select"
+                        {chat.phase() === "champ-select"
                             ? t("nav.select")
                             : t(
                                   props.loading
@@ -192,7 +83,7 @@ export function MatchupChatPanel(props: {
             />
             <Show
                 when={
-                    props.phase === "champ-select" &&
+                    chat.phase() === "champ-select" &&
                     chat.manualAllies().length > 1
                 }
             >
@@ -223,7 +114,8 @@ export function MatchupChatPanel(props: {
                 </label>
             </Show>
             <div
-                class="flex min-h-32 flex-1 flex-col gap-3 overflow-y-auto p-4"
+                ref={log}
+                class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3"
                 role="log"
             >
                 <Show when={!chat.isConfigured()}>
@@ -246,57 +138,22 @@ export function MatchupChatPanel(props: {
                         {t("matchupChat.loadingKits")}
                     </p>
                 </Show>
-                <For
-                    each={
-                        chat.briefing()?.status === "done"
-                            ? chat.history().slice(1)
-                            : chat.history()
+                <Show
+                    when={
+                        chat.briefing()?.status === "done" && chat.history()[1]
                     }
                 >
-                    {(turn, index) => (
-                        <p
-                            class="max-w-[90%] whitespace-pre-wrap break-words rounded-lg border px-3 py-2 leading-[18px]"
-                            classList={{
-                                "self-end border-pg-ac/30 bg-pg-acb":
-                                    turn.role === "user",
-                                "self-start border-pg-ln bg-pg-s2":
-                                    turn.role === "assistant",
-                            }}
-                        >
-                            <Show
-                                when={
-                                    index() === 0 &&
-                                    chat.briefing()?.status === "done"
-                                }
-                            >
-                                <strong class="block">
-                                    {t("matchupChat.briefing")}
-                                </strong>
-                            </Show>
-                            {turn.content}
-                        </p>
-                    )}
-                </For>
-                <Show when={chat.question()}>
-                    <p class="max-w-[90%] self-end whitespace-pre-wrap break-words rounded-lg border border-pg-ac/30 bg-pg-acb px-3 py-2 leading-[18px]">
-                        {chat.question()}
-                    </p>
+                    <div class="whitespace-pre-wrap break-words rounded-lg border border-pg-ln bg-pg-s2 px-3 py-2 leading-[18px]">
+                        <strong class="block">
+                            {t("matchupChat.briefing")}
+                        </strong>
+                        {chat.history()[1]?.content}
+                    </div>
                 </Show>
-                <Show when={chat.busy()}>
+                <Show when={chat.briefing()?.status === "loading"}>
                     <p role="status" class="text-pg-mu">
-                        {t(
-                            chat.briefing()?.status === "loading"
-                                ? "matchupChat.briefingBusy"
-                                : "matchupChat.busy",
-                        )}
+                        {t("matchupChat.briefingBusy")}
                     </p>
-                </Show>
-                <Show when={chat.questionError()}>
-                    {(error) => (
-                        <p role="alert" class="text-pg-neg">
-                            {t("matchupChat.error", { error: error() })}
-                        </p>
-                    )}
                 </Show>
                 <Show when={chat.briefingError()}>
                     {(error) => (
@@ -320,22 +177,65 @@ export function MatchupChatPanel(props: {
                     <ProButton
                         type="button"
                         class="self-start"
-                        onClick={() =>
-                            void chat.generateBriefing(buildNames(), "manual")
-                        }
+                        onClick={() => void chat.generateManualBriefing()}
                     >
                         {t("matchupChat.generateBriefing")}
                     </ProButton>
                 </Show>
+                <For
+                    each={
+                        chat.briefing()?.status === "done"
+                            ? chat.history().slice(2)
+                            : chat.history()
+                    }
+                >
+                    {(turn) => (
+                        <p
+                            class="max-w-[90%] whitespace-pre-wrap break-words rounded-lg border px-3 py-2 leading-[18px]"
+                            classList={{
+                                "self-end border-pg-ac/30 bg-pg-acb":
+                                    turn.role === "user",
+                                "self-start border-pg-ln bg-pg-s2":
+                                    turn.role === "assistant",
+                            }}
+                        >
+                            {turn.content}
+                        </p>
+                    )}
+                </For>
+                <Show when={chat.question()}>
+                    <p class="max-w-[90%] self-end whitespace-pre-wrap break-words rounded-lg border border-pg-ac/30 bg-pg-acb px-3 py-2 leading-[18px]">
+                        {chat.question()}
+                    </p>
+                </Show>
+                <Show
+                    when={
+                        chat.busy() && chat.question() && !chat.questionError()
+                    }
+                >
+                    <p role="status" class="text-pg-mu">
+                        {t("matchupChat.busy")}
+                    </p>
+                </Show>
+                <Show when={chat.questionError()}>
+                    {(error) => (
+                        <p role="alert" class="text-pg-neg">
+                            {t("matchupChat.error", { error: error() })}
+                        </p>
+                    )}
+                </Show>
+                <Show when={chat.lastRequest()} keyed>
+                    {(details) => <LlmRequestDisclosure request={details} />}
+                </Show>
             </div>
             <form
-                class="flex flex-col gap-2 border-t border-pg-ln px-4 py-3"
+                class="flex shrink-0 flex-col gap-2 border-t border-pg-ln p-3"
                 onSubmit={(event) => {
                     event.preventDefault();
                     submit();
                 }}
             >
-                <div class="flex flex-wrap gap-1">
+                <div class="flex gap-1 overflow-x-auto pb-1">
                     <For each={chat.questions()}>
                         {(question) => (
                             <button
@@ -344,7 +244,7 @@ export function MatchupChatPanel(props: {
                                     chat.busy() ||
                                     (chat.isConfigured() && blocked())
                                 }
-                                class="rounded border border-pg-ln2 px-2 py-1 text-left text-[11px] text-pg-mu hover:bg-pg-s2 disabled:opacity-60"
+                                class="shrink-0 rounded border border-pg-ln2 px-2 py-1 text-left text-[11px] text-pg-mu hover:bg-pg-s2 disabled:opacity-60"
                                 onClick={() =>
                                     submit(t(question as MessageKey))
                                 }
@@ -374,23 +274,7 @@ export function MatchupChatPanel(props: {
                 <p class="text-[11px] text-pg-dim">
                     {t("matchupChat.disclaimer")}
                 </p>
-                <Show when={chat.lastRequest()} keyed>
-                    {(details) => <LlmRequestDisclosure request={details} />}
-                </Show>
             </form>
         </ProPanel>
-    );
-}
-
-export function DraftMatchupChat() {
-    const { t } = useI18n();
-    return (
-        <DialogContent class="block max-w-md bg-pg-bg p-3 font-pro text-[13px] text-pg-tx [&>button:last-child]:right-5 [&>button:last-child]:top-5">
-            <DialogTitle class="sr-only">{t("matchupChat.title")}</DialogTitle>
-            <MatchupChatPanel
-                class="h-[min(36rem,75vh)] [&>div:first-child]:pr-12"
-                phase="champ-select"
-            />
-        </DialogContent>
     );
 }

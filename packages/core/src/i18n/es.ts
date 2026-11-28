@@ -112,6 +112,8 @@ export const es: Record<keyof typeof en, string> = {
     "matchupChat.generateBriefing": "Generar resumen",
     "matchupChat.title": "Cruce",
     "matchupChat.heading": "Cruce: {me} vs {opponent}",
+    "matchupChat.waitingForGame":
+        "Esperando a que se confirme tu cruce en partida…",
     "matchupChat.waitingForChampion": "Elige tu campeón para iniciar el chat.",
     "matchupChat.waitingForRole":
         "A la espera de determinar el rol de {champion}.",
@@ -628,7 +630,6 @@ export const es: Record<keyof typeof en, string> = {
     "pro.lane.delta": "Δ del cruce",
     "pro.lane.noChampion": "Aún no hay opciones que comparar.",
     "pro.lane.noOpponent": "Aún no se conoce al rival de línea.",
-    "pro.lane.ask": "Preguntar sobre el cruce…",
     "pro.lane.latest": "Últimas con {name}",
     "pro.lane.noGames": "No hay partidas guardadas con {name}.",
     "pro.win": "Victoria",
