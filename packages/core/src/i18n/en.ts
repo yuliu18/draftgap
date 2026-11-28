@@ -95,6 +95,16 @@ export const en = {
     "match.tier.MASTER": "Master",
     "match.tier.GRANDMASTER": "Grandmaster",
     "match.tier.CHALLENGER": "Challenger",
+    "settings.autoBriefing": "Automatic matchup briefing",
+    "settings.autoBriefingNote": "Uses one model request per matchup.",
+    "llm.responseTruncated":
+        "The model ran out of response tokens while reasoning. Try again or use a non-reasoning model.",
+    "llm.responseEmpty":
+        "The model returned no answer. Try again or switch models.",
+    "matchupChat.briefing": "Automatic matchup briefing",
+    "matchupChat.briefingBusy": "Generating the matchup briefing…",
+    "matchupChat.briefingError": "Could not generate the briefing: {error}",
+    "matchupChat.generateBriefing": "Generate briefing",
     "matchupChat.title": "Matchup",
     "matchupChat.heading": "Matchup: {me} vs {opponent}",
     "matchupChat.waitingForChampion": "Pick your champion to start the chat.",

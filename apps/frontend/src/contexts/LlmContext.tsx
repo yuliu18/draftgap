@@ -10,6 +10,7 @@ import { Role, displayNameByRole } from "@draftgap/core/src/models/Role";
 import { Suggestion } from "@draftgap/core/src/draft/suggestions";
 import { PersonalizedSuggestion } from "@draftgap/core/src/personal/personalize";
 import {
+    ModelContentError,
     ExplainInput,
     ExplainOption,
     ExplainPick,
@@ -58,6 +59,23 @@ export function isLocalBaseUrl(baseUrl: string) {
     } catch {
         return false;
     }
+}
+
+export function useLlmResponse() {
+    const { t } = useI18n();
+    return {
+        readAnswer: extractExplanation,
+        errorText(error: unknown) {
+            if (error instanceof ModelContentError) {
+                return t(
+                    error.kind === "truncated"
+                        ? "llm.responseTruncated"
+                        : "llm.responseEmpty",
+                );
+            }
+            return error instanceof Error ? error.message : String(error);
+        },
+    };
 }
 
 function createLlmContext() {

@@ -125,6 +125,12 @@ export function buildExplainMessages(input: ExplainInput): ExplainMessage[] {
     ];
 }
 
+export class ModelContentError extends Error {
+    constructor(readonly kind: "truncated" | "empty") {
+        super(`The response content is ${kind}.`);
+    }
+}
+
 export function extractExplanation(response: unknown): string {
     if (typeof response !== "object" || response === null) {
         throw new Error(
@@ -150,14 +156,39 @@ export function extractExplanation(response: unknown): string {
     if (first === undefined) {
         throw new Error("The response has no choices.");
     }
-    const content = (first as { message?: { content?: unknown } })?.message
-        ?.content;
-    if (typeof content !== "string") {
-        throw new Error("The response has no message content.");
-    }
-    const trimmed = content.trim();
-    if (trimmed === "") {
-        throw new Error("The response content is empty.");
-    }
-    return trimmed;
+    const { message, finish_reason } = (first ?? {}) as {
+        finish_reason?: unknown;
+        message?: {
+            content?: unknown;
+            reasoning?: unknown;
+            reasoning_content?: unknown;
+        };
+    };
+    const content = message?.content;
+    const text =
+        typeof content === "string"
+            ? content
+            : Array.isArray(content)
+              ? content
+                    .map((part) =>
+                        part?.type === "text" && typeof part.text === "string"
+                            ? part.text
+                            : "",
+                    )
+                    .join("")
+              : "";
+    const answer = text
+        .replace(/<think\s*>[\s\S]*?(?:<\/think\s*>|$)/gi, "")
+        .trim();
+    if (answer) return answer;
+
+    const reasoning = [message?.reasoning_content, message?.reasoning].some(
+        (value) =>
+            typeof value === "string" ? value.trim() !== "" : value != null,
+    );
+    throw new ModelContentError(
+        finish_reason === "length" || reasoning || /<think\s*>/i.test(text)
+            ? "truncated"
+            : "empty",
+    );
 }

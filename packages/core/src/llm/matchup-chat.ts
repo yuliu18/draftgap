@@ -308,6 +308,19 @@ export function appendTurn(
     return [...history, { role, content: trimmed }];
 }
 
+export function completeChatExchange(
+    history: readonly ChatTurn[],
+    question: string,
+    answer: string | undefined,
+) {
+    if (answer === undefined) return history;
+    return appendTurn(
+        appendTurn(history, "user", question),
+        "assistant",
+        answer,
+    );
+}
+
 /**
  * System message first, then the newest turns within `maxTurns` messages and
  * `maxChars` characters. The latest user message is always kept (even over

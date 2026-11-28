@@ -269,7 +269,7 @@ pub async fn llm_chat(base_url: String, model: String, messages: Value) -> Resul
         "model": model,
         "messages": messages,
         "temperature": 0.3,
-        "max_tokens": 500,
+        "max_tokens": 2000,
         "stream": false,
     }));
     send_json(request, key.as_deref()).await

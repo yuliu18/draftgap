@@ -158,6 +158,50 @@ describe("extractExplanation", () => {
     test("returns trimmed content", () => {
         expect(extractExplanation(ok("  hola \n"))).toBe("hola");
     });
+    test("reads text parts and strips reasoning even across parts", () => {
+        expect(
+            extractExplanation(
+                ok([
+                    { type: "text", text: "<think>private" },
+                    { type: "reasoning", text: "secret" },
+                    { type: "text", text: "</think>Respuesta" },
+                ]),
+            ),
+        ).toBe("Respuesta");
+    });
+    test("strips completed and incomplete thinking tags", () => {
+        expect(
+            extractExplanation(ok("<think>x</think>Respuesta<think>y</think>")),
+        ).toBe("Respuesta");
+        expect(() => extractExplanation(ok("  <think> unfinished"))).toThrow(
+            "truncated",
+        );
+    });
+    test("distinguishes empty and truncated answers", () => {
+        const response = (message: object, finish_reason = "stop") => ({
+            choices: [{ message, finish_reason }],
+        });
+        expect(() =>
+            extractExplanation(response({ content: null }, "length")),
+        ).toThrow("truncated");
+        expect(() =>
+            extractExplanation(response({ reasoning_content: "private" })),
+        ).toThrow("truncated");
+        expect(() =>
+            extractExplanation(response({ content: "", reasoning: "private" })),
+        ).toThrow("truncated");
+        expect(() => extractExplanation(response({ content: [] }))).toThrow(
+            "empty",
+        );
+        expect(
+            extractExplanation(
+                response({
+                    content: "Respuesta",
+                    reasoning_content: "private",
+                }),
+            ),
+        ).toBe("Respuesta");
+    });
     test("throws on non-object", () => {
         expect(() => extractExplanation(null)).toThrow(/unexpected/i);
         expect(() => extractExplanation("x")).toThrow(/unexpected/i);

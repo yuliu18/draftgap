@@ -680,6 +680,23 @@ export default function SettingsDialog() {
                             }
                         />
                     </div>
+                    <div class="flex items-center justify-between gap-4 mt-2">
+                        <div>
+                            <span class="text-lg uppercase">
+                                {t("settings.autoBriefing")}
+                            </span>
+                            <p class="text-sm text-pg-mu">
+                                {t("settings.autoBriefingNote")}
+                            </p>
+                        </div>
+                        <Switch
+                            aria-label={t("settings.autoBriefing")}
+                            checked={config.llm.autoBriefing !== false}
+                            onChange={(checked) =>
+                                setConfig("llm", "autoBriefing", checked)
+                            }
+                        />
+                    </div>
                     <div class="flex flex-col gap-1 mt-2">
                         <span class="text-lg uppercase">
                             {t("settings.baseUrl")}

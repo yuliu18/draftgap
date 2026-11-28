@@ -2,7 +2,11 @@ import { For, Match, Show, Switch, createSignal, onMount } from "solid-js";
 import { Suggestion } from "@draftgap/core/src/draft/suggestions";
 import { PersonalizedSuggestion } from "@draftgap/core/src/personal/personalize";
 import { DialogContent, DialogHeader, DialogTitle } from "../common/Dialog";
-import { type LlmRequestDetails, useLlm } from "../../contexts/LlmContext";
+import {
+    type LlmRequestDetails,
+    useLlm,
+    useLlmResponse,
+} from "../../contexts/LlmContext";
 import { useI18n } from "../../contexts/I18nContext";
 
 type Props = {
@@ -45,6 +49,7 @@ export function LlmRequestDisclosure(props: { request: LlmRequestDetails }) {
 
 export function ExplainDialog(props: Props) {
     const { explain, isConfigured, lastRequest } = useLlm();
+    const { errorText } = useLlmResponse();
     const { t } = useI18n();
     const [state, setState] = createSignal<State>({ status: "busy" });
     const [request, setRequest] = createSignal<LlmRequestDetails>();
@@ -72,7 +77,7 @@ export function ExplainDialog(props: Props) {
         } catch (e) {
             setState({
                 status: "error",
-                message: e instanceof Error ? e.message : String(e),
+                message: errorText(e),
             });
         }
     });

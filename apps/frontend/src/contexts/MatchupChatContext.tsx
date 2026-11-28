@@ -1,11 +1,9 @@
 import {
     JSXElement,
     createContext,
-    createEffect,
     createMemo,
     createResource,
     createSignal,
-    on,
     useContext,
 } from "solid-js";
 import { displayNameByRole, Role } from "@draftgap/core/src/models/Role";
@@ -15,17 +13,19 @@ import {
     ChampionKit,
 } from "@draftgap/core/src/llm/champion-kit";
 import {
+    ChatMessage,
     ChatTurn,
     MatchupChatInput,
     MatchupPhase,
     MatchupSide,
     appendTurn,
     buildMatchupContext,
+    completeChatExchange,
     matchupStatsFor,
     suggestedQuestions,
     toChatMessages,
 } from "@draftgap/core/src/llm/matchup-chat";
-import { extractExplanation } from "@draftgap/core/src/llm/explain-prompt";
+import { buildMatchupBriefing } from "@draftgap/core/src/llm/matchup-briefing";
 import {
     resolveMatchupSlots,
     selectAllyMatchupPick,
@@ -38,7 +38,12 @@ import { useDataset } from "./DatasetContext";
 import { useDraft, getPickedChampionKey } from "./DraftContext";
 import { useDraftAnalysis } from "./DraftAnalysisContext";
 import { usePersonal } from "./PersonalContext";
-import { describeLlmRequest, LlmRequestDetails, useLlm } from "./LlmContext";
+import {
+    describeLlmRequest,
+    LlmRequestDetails,
+    useLlm,
+    useLlmResponse,
+} from "./LlmContext";
 
 const MAX_TURNS = 12;
 const MAX_CHARS = 6000;
@@ -56,6 +61,7 @@ function createMatchupChatContext() {
     const { allyTeamComp, opponentTeamComp } = useDraftAnalysis();
     const { matches } = usePersonal();
     const { isConfigured } = useLlm();
+    const { readAnswer, errorText } = useLlmResponse();
 
     // Overrides; when unset the matchup follows the draft state.
     const [myOverride, setMyOverride] = createSignal<Slot>();
@@ -70,13 +76,21 @@ function createMatchupChatContext() {
     const [histories, setHistories] = createSignal(
         new Map<string, readonly ChatTurn[]>(),
     );
-    const [busy, setBusy] = createSignal(false);
-    const [error, setError] = createSignal<string>();
-
-    const [request, setRequest] = createSignal<{
+    type Briefing =
+        | { status: "loading" | "done" }
+        | { status: "failed"; error: unknown };
+    const [briefings, setBriefings] = createSignal(new Map<string, Briefing>());
+    const [pending, setPending] = createSignal<{
         key: string;
-        details: LlmRequestDetails;
+        question?: string;
     }>();
+    const [failed, setFailed] = createSignal(
+        new Map<string, { question: string; error: unknown }>(),
+    );
+    const [requests, setRequests] = createSignal(
+        new Map<string, LlmRequestDetails>(),
+    );
+    const busy = () => pending() !== undefined;
 
     const allyPicks = createMemo(() =>
         allyTeam.map((pick) => ({
@@ -152,17 +166,29 @@ function createMatchupChatContext() {
             : `${currentPhase}:${gameId}:${pair}`;
     });
     const isReady = () => matchupKey() !== undefined;
-    const lastRequest = () => {
-        const current = request();
-        return current?.key === matchupKey() ? current?.details : undefined;
+    const lastRequest = () => requests().get(matchupKey() ?? "");
+    const briefing = () => briefings().get(matchupKey() ?? "");
+    const failedQuestion = () => failed().get(matchupKey() ?? "");
+    const question = () => {
+        const current = pending();
+        return (
+            (current?.key === matchupKey() ? current?.question : undefined) ??
+            failedQuestion()?.question
+        );
+    };
+    const questionError = () => {
+        const failure = failedQuestion();
+        return failure && errorText(failure.error);
+    };
+    const briefingError = () => {
+        const state = briefing();
+        return state?.status === "failed" ? errorText(state.error) : undefined;
     };
 
     const emptyHistory: readonly ChatTurn[] = [];
     const history = () => histories().get(matchupKey() ?? "") ?? emptyHistory;
     const setHistory = (key: string, turns: readonly ChatTurn[]) =>
         setHistories((current) => new Map(current).set(key, turns));
-
-    createEffect(on(matchupKey, () => setError(undefined), { defer: true }));
 
     const championName = (key: string) =>
         dataset()?.championData[key]?.name ?? key;
@@ -190,6 +216,22 @@ function createMatchupChatContext() {
     // eslint-disable-next-line solid/reactivity
     const opponentKit = kitFor(() => opponent());
     const kitsLoading = () => myKit.loading() || opponentKit.loading();
+
+    const briefingReady = () =>
+        isReady() &&
+        isConfigured() &&
+        !kitsLoading() &&
+        myKit.value() !== undefined &&
+        opponentKit.value() !== undefined;
+    const autoBriefingKey = () =>
+        config.llm.autoBriefing !== false &&
+        briefingReady() &&
+        !busy() &&
+        !briefing() &&
+        history().length === 0 &&
+        !failedQuestion()
+            ? matchupKey()
+            : undefined;
 
     function buildInput(): MatchupChatInput | undefined {
         const data = dataset();
@@ -271,56 +313,86 @@ function createMatchupChatContext() {
         };
     }
 
+    async function requestAnswer(key: string, messages: ChatMessage[]) {
+        const baseUrl = config.llm.baseUrl;
+        const model = config.llm.model.trim();
+        setRequests((current) =>
+            new Map(current).set(
+                key,
+                describeLlmRequest(baseUrl, model, messages),
+            ),
+        );
+        return readAnswer(await llmChat(baseUrl, model, messages));
+    }
+
     async function send(text: string) {
         const key = matchupKey();
-        if (!key || busy() || kitsLoading()) return;
+        const normalized = text.trim();
+        if (!key || !normalized || busy() || kitsLoading() || !isConfigured())
+            return;
         const input = buildInput();
-        if (!input || !isConfigured()) return;
-        const withQuestion = appendTurn(history(), "user", text);
-        if (withQuestion === history()) return;
-
-        setHistory(key, withQuestion);
-        setError(undefined);
-        setBusy(true);
+        if (!input) return;
+        const previous = history();
+        setPending({ key, question: normalized });
+        setFailed((current) => {
+            const next = new Map(current);
+            next.delete(key);
+            return next;
+        });
         try {
-            const baseUrl = config.llm.baseUrl;
-            const model = config.llm.model.trim();
-            const messages = toChatMessages(
-                buildMatchupContext(input),
-                withQuestion,
-                MAX_TURNS,
-                MAX_CHARS,
-            );
-            setRequest({
+            const answer = await requestAnswer(
                 key,
-                details: describeLlmRequest(baseUrl, model, messages),
-            });
-            const response = await llmChat(baseUrl, model, messages);
-            const answer = extractExplanation(response);
-            setHistory(
-                key,
-                appendTurn(
-                    histories().get(key) ?? emptyHistory,
-                    "assistant",
-                    answer,
+                toChatMessages(
+                    buildMatchupContext(input),
+                    appendTurn(previous, "user", normalized),
+                    MAX_TURNS,
+                    MAX_CHARS,
                 ),
             );
-        } catch (e) {
-            if (key === matchupKey()) {
-                setError(e instanceof Error ? e.message : String(e));
-            }
+            setHistory(key, completeChatExchange(previous, normalized, answer));
+        } catch (error) {
+            setFailed((current) =>
+                new Map(current).set(key, { question: normalized, error }),
+            );
         } finally {
-            setBusy(false);
+            setPending(undefined);
         }
     }
 
-    const reset = () => {
+    async function generateBriefing(names: readonly string[], retry = false) {
         const key = matchupKey();
-        if (key) setHistory(key, emptyHistory);
-        // The last request holds the conversation that was just cleared.
-        setRequest(undefined);
-        setError(undefined);
-    };
+        if (
+            !key ||
+            busy() ||
+            (retry
+                ? !briefingReady() || briefing()?.status !== "failed"
+                : autoBriefingKey() !== key)
+        )
+            return;
+        const input = buildInput();
+        if (!input) return;
+        const messages = buildMatchupBriefing(input, names);
+        const setBriefing = (state: Briefing) =>
+            setBriefings((current) => new Map(current).set(key, state));
+        setBriefing({ status: "loading" });
+        setPending({ key });
+        try {
+            const answer = await requestAnswer(key, messages);
+            setHistory(key, [
+                ...completeChatExchange(
+                    emptyHistory,
+                    messages[1].content,
+                    answer,
+                ),
+                ...(histories().get(key) ?? emptyHistory),
+            ]);
+            setBriefing({ status: "done" });
+        } catch (error) {
+            setBriefing({ status: "failed", error });
+        } finally {
+            setPending(undefined);
+        }
+    }
 
     return {
         me,
@@ -336,9 +408,14 @@ function createMatchupChatContext() {
         history,
         busy,
         kitsLoading,
-        error,
+        question,
+        questionError,
+        briefing,
+        briefingError,
+        briefingReady,
+        autoBriefingKey,
+        generateBriefing,
         send,
-        reset,
         setMe: setMyOverride,
         setOpponent: setOpponentOverride,
         setPhase: setPhaseOverride,

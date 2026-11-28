@@ -100,6 +100,16 @@ export const es: Record<keyof typeof en, string> = {
     "match.tier.MASTER": "Maestro",
     "match.tier.GRANDMASTER": "Gran Maestro",
     "match.tier.CHALLENGER": "Aspirante",
+    "settings.autoBriefing": "Resumen automático del cruce",
+    "settings.autoBriefingNote": "Usa una solicitud al modelo por cruce.",
+    "llm.responseTruncated":
+        "El modelo agotó el límite de respuesta razonando; prueba otra vez o usa un modelo sin razonamiento.",
+    "llm.responseEmpty":
+        "El modelo no devolvió una respuesta. Prueba otra vez o cambia de modelo.",
+    "matchupChat.briefing": "Resumen automático del cruce",
+    "matchupChat.briefingBusy": "Generando el resumen del cruce…",
+    "matchupChat.briefingError": "No se pudo generar el resumen: {error}",
+    "matchupChat.generateBriefing": "Generar resumen",
     "matchupChat.title": "Cruce",
     "matchupChat.heading": "Cruce: {me} vs {opponent}",
     "matchupChat.waitingForChampion": "Elige tu campeón para iniciar el chat.",

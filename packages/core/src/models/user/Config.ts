@@ -17,6 +17,7 @@ export type LlmConfig = {
     model: string;
     // Empty means "not chosen": the answer language follows the UI language.
     responseLanguage: string;
+    autoBriefing?: boolean;
 };
 
 export const DEFAULT_LLM_CONFIG: LlmConfig = {
@@ -24,6 +25,7 @@ export const DEFAULT_LLM_CONFIG: LlmConfig = {
     baseUrl: "",
     model: "",
     responseLanguage: "",
+    autoBriefing: true,
 };
 
 export type DraftGapConfig = {

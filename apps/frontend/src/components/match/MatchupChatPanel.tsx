@@ -4,7 +4,9 @@ import {
     batch,
     createEffect,
     createSignal,
+    on,
     onCleanup,
+    onMount,
 } from "solid-js";
 import { MessageKey } from "@draftgap/core/src/i18n/messages";
 import { Role } from "@draftgap/core/src/models/Role";
@@ -16,7 +18,8 @@ import { useMatchupChat } from "../../contexts/MatchupChatContext";
 import { useI18n } from "../../contexts/I18nContext";
 import { useDataset } from "../../contexts/DatasetContext";
 import { useUser } from "../../contexts/UserContext";
-import { championName } from "../../utils/i18n";
+import { useBuild } from "../../contexts/BuildContext";
+import { championName, itemName, runeName } from "../../utils/i18n";
 import { ProButton, ProPanel, ProPanelHead } from "../common/Pro";
 import { DialogContent, DialogTitle } from "../common/Dialog";
 import { LlmRequestDisclosure } from "../dialogs/ExplainDialog";
@@ -38,6 +41,9 @@ export function MatchupChatPanel(props: {
     const { dataset } = useDataset();
     const { config } = useUser();
     const [text, setText] = createSignal("");
+    const { recommendedBuild } = useBuild();
+    const [pageVisible, setPageVisible] = createSignal(!document.hidden);
+    let panel: HTMLElement | undefined;
     let configNotice: HTMLParagraphElement | undefined;
     const blocked = () => !chat.isReady() || chat.kitsLoading();
     const enabled = () => chat.isConfigured() && !chat.busy() && !blocked();
@@ -82,6 +88,58 @@ export function MatchupChatPanel(props: {
         }),
     );
 
+    function buildNames() {
+        const recommendation = recommendedBuild();
+        const mine = chat.me();
+        const data = dataset();
+        if (!recommendation?.available || !mine || !data) return [];
+        const build = recommendation.build;
+        if (build.championKey !== mine.championKey || build.role !== mine.role)
+            return [];
+        const ids = [
+            ...(build.startingItems?.choice.value ?? []),
+            ...build.coreItems.map((slot) => slot.choice.value),
+            ...(build.boots ? [build.boots.choice.value] : []),
+        ];
+        const names = ids.flatMap((id) => {
+            const item = data.itemData[id];
+            return item ? [itemName(item, config)] : [];
+        });
+        const keystone = build.runes?.primary[0]?.choice.value;
+        const rune =
+            keystone === undefined ? undefined : data.runeData[keystone];
+        if (rune) names.push(runeName(rune, config));
+        return [...new Set(names)];
+    }
+
+    onMount(() => {
+        const updateVisibility = () => setPageVisible(!document.hidden);
+        document.addEventListener("visibilitychange", updateVisibility);
+        onCleanup(() =>
+            document.removeEventListener("visibilitychange", updateVisibility),
+        );
+    });
+    createEffect(
+        on(
+            () => (pageVisible() ? chat.autoBriefingKey() : undefined),
+            (key) => {
+                if (!key) return;
+                const timer = window.setTimeout(() => {
+                    if (
+                        document.hidden ||
+                        !panel?.getClientRects().length ||
+                        panel.checkVisibility?.({
+                            checkVisibilityCSS: true,
+                        }) === false
+                    )
+                        return;
+                    void chat.generateBriefing(buildNames());
+                }, 2000);
+                onCleanup(() => window.clearTimeout(timer));
+            },
+        ),
+    );
+
     function submit(question?: string) {
         if (!chat.isConfigured()) {
             configNotice?.focus();
@@ -94,7 +152,11 @@ export function MatchupChatPanel(props: {
     }
 
     return (
-        <ProPanel class={props.class} aria-label={t("matchupChat.title")}>
+        <ProPanel
+            ref={panel}
+            class={props.class}
+            aria-label={t("matchupChat.title")}
+        >
             <ProPanelHead
                 title={
                     chat.isReady()
@@ -172,8 +234,14 @@ export function MatchupChatPanel(props: {
                         {t("matchupChat.loadingKits")}
                     </p>
                 </Show>
-                <For each={chat.history()}>
-                    {(turn) => (
+                <For
+                    each={
+                        chat.briefing()?.status === "done"
+                            ? chat.history().slice(1)
+                            : chat.history()
+                    }
+                >
+                    {(turn, index) => (
                         <p
                             class="max-w-[90%] whitespace-pre-wrap break-words rounded-lg border px-3 py-2 leading-[18px]"
                             classList={{
@@ -183,20 +251,62 @@ export function MatchupChatPanel(props: {
                                     turn.role === "assistant",
                             }}
                         >
+                            <Show
+                                when={
+                                    index() === 0 &&
+                                    chat.briefing()?.status === "done"
+                                }
+                            >
+                                <strong class="block">
+                                    {t("matchupChat.briefing")}
+                                </strong>
+                            </Show>
                             {turn.content}
                         </p>
                     )}
                 </For>
-                <Show when={chat.busy()}>
-                    <p role="status" class="text-pg-mu">
-                        {t("matchupChat.busy")}
+                <Show when={chat.question()}>
+                    <p class="max-w-[90%] self-end whitespace-pre-wrap break-words rounded-lg border border-pg-ac/30 bg-pg-acb px-3 py-2 leading-[18px]">
+                        {chat.question()}
                     </p>
                 </Show>
-                <Show when={chat.error()}>
+                <Show when={chat.busy()}>
+                    <p role="status" class="text-pg-mu">
+                        {t(
+                            chat.briefing()?.status === "loading"
+                                ? "matchupChat.briefingBusy"
+                                : "matchupChat.busy",
+                        )}
+                    </p>
+                </Show>
+                <Show when={chat.questionError()}>
                     {(error) => (
                         <p role="alert" class="text-pg-neg">
                             {t("matchupChat.error", { error: error() })}
                         </p>
+                    )}
+                </Show>
+                <Show when={chat.briefingError()}>
+                    {(error) => (
+                        <div>
+                            <p role="alert" class="text-pg-neg">
+                                {t("matchupChat.briefingError", {
+                                    error: error(),
+                                })}
+                            </p>
+                            <ProButton
+                                type="button"
+                                disabled={!chat.briefingReady() || chat.busy()}
+                                onClick={() =>
+                                    void chat.generateBriefing(
+                                        buildNames(),
+                                        true,
+                                    )
+                                }
+                            >
+                                {t("matchupChat.generateBriefing")}
+                            </ProButton>
+                        </div>
                     )}
                 </Show>
             </div>
