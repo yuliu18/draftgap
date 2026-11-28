@@ -32,7 +32,7 @@ import {
 import { buildMatchupBriefing } from "@draftgap/core/src/llm/matchup-briefing";
 import {
     type BriefingPopup,
-    enqueueBriefingPopup,
+    nextBriefingPopup,
 } from "@draftgap/core/src/llm/briefing-popup";
 import {
     briefingStabilityDelay,
@@ -104,12 +104,8 @@ function createMatchupChatContext() {
         | { status: "loading" | "done" }
         | { status: "failed"; error: unknown };
     const [briefings, setBriefings] = createSignal(new Map<string, Briefing>());
-    const [briefingPopups, setBriefingPopups] = createSignal<
-        readonly BriefingPopup[]
-    >([]);
-    const briefingPopup = () => briefingPopups()[0];
-    const dismissBriefingPopup = () =>
-        setBriefingPopups((queue) => queue.slice(1));
+    const [briefingPopup, setBriefingPopup] = createSignal<BriefingPopup>();
+    const dismissBriefingPopup = () => setBriefingPopup(undefined);
     const [pending, setPending] = createSignal<{
         key: string;
         question?: string;
@@ -545,19 +541,15 @@ function createMatchupChatContext() {
             setBriefing({ status: "done" });
             // Publish only on request completion, not when chat state is carried
             // from champ select to the in-game key or read by another screen.
-            setBriefingPopups((queue) =>
-                enqueueBriefingPopup(
-                    queue,
+            setBriefingPopup((current) =>
+                nextBriefingPopup(
+                    current,
                     {
                         me: input.me.championName,
                         opponent: input.opponent.championName,
                         text: answer,
                     },
-                    {
-                        desktop: isDesktop,
-                        configured: isConfigured(),
-                        setting: config.llm.autoBriefing,
-                    },
+                    { desktop: isDesktop, configured: isConfigured() },
                 ),
             );
         } catch (error) {
