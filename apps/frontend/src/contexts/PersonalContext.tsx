@@ -165,8 +165,8 @@ function createPersonalContext() {
                 {
                     getAccount: (name, tag) =>
                         riotGetAccount(region, name, tag),
-                    getMatchIds: (puuid, start, count) =>
-                        riotGetMatchIds(region, puuid, start, count),
+                    getMatchIds: (puuid, start, count, endTime) =>
+                        riotGetMatchIds(region, puuid, start, count, endTime),
                     getMatch: (id) => riotGetMatch(region, id),
                     now: () => performance.now(),
                     sleep,

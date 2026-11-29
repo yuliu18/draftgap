@@ -209,7 +209,7 @@ export default function SettingsDialog() {
     });
     onCleanup(() => riotController()?.abort());
 
-    async function importFromRiot() {
+    async function importFromRiot(older = false) {
         if (
             !riotKeyStored() ||
             riotKeyBusy() ||
@@ -228,6 +228,7 @@ export default function SettingsDialog() {
             const { read, imported, total, skippedUnknownRole } =
                 await syncFromRiot({
                     maxGames: Number(riotGames()),
+                    older,
                     signal: controller.signal,
                     onProgress: setRiotProgress,
                 });
@@ -626,6 +627,19 @@ export default function SettingsDialog() {
                             >
                                 {t("settings.riot.import")}
                             </HistoryButton>
+                            <HistoryButton
+                                disabled={
+                                    !riotKeyStored() ||
+                                    riotKeyBusy() ||
+                                    riotImportActive() ||
+                                    !!clientSyncCount() ||
+                                    !validRiotGames() ||
+                                    !matches().length
+                                }
+                                onClick={() => void importFromRiot(true)}
+                            >
+                                {t("settings.riot.importOlder")}
+                            </HistoryButton>
                             <Show when={riotController()}>
                                 <HistoryButton
                                     disabled={riotCancelling()}
@@ -638,6 +652,9 @@ export default function SettingsDialog() {
                                 </HistoryButton>
                             </Show>
                         </div>
+                        <p class="text-sm text-neutral-400">
+                            {t("settings.riot.olderHelp")}
+                        </p>
                         <div aria-live="polite">
                             <Show when={riotProgress()} keyed>
                                 {(progress) => (

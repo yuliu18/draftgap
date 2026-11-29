@@ -217,6 +217,9 @@ export const en = {
     "settings.riot.title": "Riot API",
     "settings.riot.games": "Games to import",
     "settings.riot.import": "Import from Riot",
+    "settings.riot.importOlder": "Import older games",
+    "settings.riot.olderHelp":
+        "Imports games played before your oldest stored game.",
     "settings.riot.cancel": "Cancel",
     "settings.riot.progress":
         "Importing from Riot: {read}/{maxGames} games read…",

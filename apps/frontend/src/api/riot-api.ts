@@ -38,12 +38,14 @@ export const riotGetMatchIds = (
     puuid: string,
     start: number,
     count: number,
+    endTime?: number,
 ) =>
     invokeRiot<RiotResponse<unknown>>("riot_get_match_ids", {
         region,
         puuid,
         start,
         count,
+        endTime,
     });
 export const riotGetMatch = (region: RiotRegion, matchId: string) =>
     invokeRiot<RiotResponse<unknown>>("riot_get_match", { region, matchId });

@@ -535,3 +535,77 @@ test("the Middle East platform routes through europe", () => {
     expect(riotRegionForPlatform("ME1")).toBe("europe");
     expect(riotRegionForPlatform("me")).toBe("europe");
 });
+
+function history(newest: number, existing: PersonalMatch[] = []) {
+    const h = harness(0, existing);
+    const pages: [number, number, number | undefined][] = [];
+    // Game n was created at n seconds; IDs are listed newest first.
+    h.deps.getMatchIds = async (
+        _puuid: string,
+        start: number,
+        count: number,
+        endTime?: number,
+    ) => {
+        pages.push([start, count, endTime]);
+        const last = Math.min(newest, endTime ?? newest);
+        return ok(
+            Array.from(
+                { length: Math.max(0, Math.min(count, last - start)) },
+                (_, i) => id(last - start - i),
+            ),
+        );
+    };
+    return { ...h, pages };
+}
+
+test("older import lists games before the oldest stored one", async () => {
+    const existing = Array.from(
+        { length: 100 },
+        (_, i) => mapped(match(201 + i))!,
+    );
+    const { deps, options, pages } = history(300, existing);
+    expect(
+        await importRiotHistory(deps, {
+            ...options,
+            maxGames: 150,
+            older: true,
+        }),
+    ).toEqual({ read: 150, imported: 150, total: 250, skippedUnknownRole: 0 });
+    expect(pages).toEqual([
+        [0, 100, 200],
+        [100, 50, 200],
+    ]);
+    const timestamps = deps.getMatches().map((m) => m.timestamp);
+    expect(Math.min(...timestamps)).toBe(51_000);
+    expect(Math.max(...timestamps)).toBe(300_000);
+});
+
+test("older import ends a second before a fractional oldest timestamp", async () => {
+    const { deps, options, pages } = history(300, [
+        { ...mapped(match(250))!, timestamp: 250_500 },
+    ]);
+    await importRiotHistory(deps, { ...options, maxGames: 1, older: true });
+    expect(pages).toEqual([[0, 1, 250]]);
+});
+
+test("older import with nothing older reads nothing and keeps history", async () => {
+    const existing = [mapped(match(1))!];
+    const { deps, options, pages } = history(300, existing);
+    expect(await importRiotHistory(deps, { ...options, older: true })).toEqual({
+        read: 0,
+        imported: 0,
+        total: 1,
+        skippedUnknownRole: 0,
+    });
+    expect(pages).toEqual([]);
+    expect(deps.getMatches()).toBe(existing);
+});
+
+test("older import without stored games and the normal import send no endTime", async () => {
+    const a = history(300);
+    await importRiotHistory(a.deps, { ...a.options, maxGames: 2, older: true });
+    expect(a.pages).toEqual([[0, 2, undefined]]);
+    const b = history(300, [mapped(match(1))!]);
+    await importRiotHistory(b.deps, { ...b.options, maxGames: 2 });
+    expect(b.pages).toEqual([[0, 2, undefined]]);
+});

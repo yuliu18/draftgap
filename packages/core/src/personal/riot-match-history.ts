@@ -150,6 +150,7 @@ type RiotHistoryDeps = Clock & {
         puuid: string,
         start: number,
         count: number,
+        endTime?: number,
     ) => Promise<RiotResponse<unknown>>;
     getMatch: (matchId: string) => Promise<RiotResponse<unknown>>;
     championKeyById: ChampionLookup;
@@ -163,6 +164,8 @@ type RiotHistoryOptions = {
     tagLine: string;
     maxGames?: number;
     queueIds?: readonly number[];
+    /** List only games created before the oldest stored one. */
+    older?: boolean;
     signal?: AbortSignal;
     onProgress?: (progress: { read: number; maxGames: number }) => void;
 };
@@ -172,6 +175,16 @@ const PAGE_SIZE = 100;
 const TRANSIENT_RETRY_WAITS = [2000, 5000] as const;
 export const DEFAULT_RIOT_GAMES = 100;
 export const MAX_RIOT_GAMES = 500;
+
+// Riot's endTime is in epoch seconds; end one second before the oldest stored
+// game so it is not listed again.
+function endTimeBeforeOldest(matches: readonly PersonalMatch[]) {
+    const timestamps = matches
+        .map((m) => m.timestamp)
+        .filter((t) => finite(t) && t > 0);
+    if (!timestamps.length) return undefined;
+    return Math.ceil(Math.min(...timestamps) / 1000) - 1;
+}
 
 export async function importRiotHistory(
     deps: RiotHistoryDeps,
@@ -254,7 +267,18 @@ export async function importRiotHistory(
     let read = 0;
     let imported = 0;
     let skippedUnknownRole = 0;
+    const endTime = options.older
+        ? endTimeBeforeOldest(deps.getMatches())
+        : undefined;
     onProgress?.({ read, maxGames });
+    // Nothing can be older than the first second of the epoch.
+    if (endTime !== undefined && endTime < 1)
+        return {
+            read,
+            imported,
+            total: deps.getMatches().length,
+            skippedUnknownRole,
+        };
     try {
         const account = await request(() =>
             deps.getAccount(options.gameName, options.tagLine),
@@ -265,7 +289,7 @@ export async function importRiotHistory(
         while (read < maxGames) {
             const count = Math.min(PAGE_SIZE, maxGames - read);
             const ids = await request(() =>
-                deps.getMatchIds(puuid, read, count),
+                deps.getMatchIds(puuid, read, count, endTime),
             );
             if (
                 !Array.isArray(ids) ||

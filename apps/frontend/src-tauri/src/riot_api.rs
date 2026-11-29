@@ -7,7 +7,7 @@ use url::Url;
 
 enum Route<'a> {
     Account(&'a str, &'a str),
-    Ids(&'a str, u32, u32),
+    Ids(&'a str, u32, u32, Option<u64>),
     Match(&'a str),
 }
 
@@ -17,6 +17,8 @@ const KEY_READ_FAILED: &str = "Could not read the system credential store";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_BODY: usize = 5 * 1024 * 1024;
 const BODY_TOO_LARGE: &str = "Riot API response exceeds 5 MB";
+/// 2100-01-01 in epoch seconds: an upper bound for Riot's `endTime` filter.
+const MAX_END_TIME: u64 = 4_102_444_800;
 
 fn valid_identity(value: &str) -> bool {
     !value.trim().is_empty()
@@ -54,17 +56,25 @@ fn endpoint(region: &str, route: Route<'_>) -> Result<Url, String> {
             }
             path.extend(["riot", "account", "v1", "accounts", "by-riot-id", name, tag]);
         }
-        Route::Ids(puuid, start, count) => {
+        Route::Ids(puuid, start, count, end_time) => {
             if !valid_puuid(puuid) {
                 return Err("Invalid Riot PUUID".to_owned());
             }
             if start > 5000 || !(1..=100).contains(&count) {
                 return Err("Invalid Riot match page bounds".to_owned());
             }
+            if end_time.is_some_and(|t| !(1..=MAX_END_TIME).contains(&t)) {
+                return Err("Invalid Riot match end time".to_owned());
+            }
             path.extend(["lol", "match", "v5", "matches", "by-puuid", puuid, "ids"]);
             drop(path);
-            url.query_pairs_mut().append_pair("start", &start.to_string())
+            let mut query = url.query_pairs_mut();
+            query.append_pair("start", &start.to_string())
                 .append_pair("count", &count.to_string());
+            if let Some(end_time) = end_time {
+                query.append_pair("endTime", &end_time.to_string());
+            }
+            drop(query);
             return Ok(url);
         }
         Route::Match(id) => {
@@ -236,8 +246,8 @@ pub async fn riot_get_account(region: String, game_name: String, tag_line: Strin
 }
 
 #[tauri::command]
-pub async fn riot_get_match_ids(region: String, puuid: String, start: u32, count: u32) -> Result<Value, String> {
-    request(endpoint(&region, Route::Ids(&puuid, start, count))?).await
+pub async fn riot_get_match_ids(region: String, puuid: String, start: u32, count: u32, end_time: Option<u64>) -> Result<Value, String> {
+    request(endpoint(&region, Route::Ids(&puuid, start, count, end_time))?).await
 }
 
 #[tauri::command]
@@ -263,7 +273,7 @@ mod tests {
             assert_eq!(endpoint(region, Route::Account("Écho Fox", "A#1")).unwrap().as_str(),
                 format!("https://{region}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/%C3%89cho%20Fox/A%231"));
         }
-        assert_eq!(endpoint("europe", Route::Ids("Ab_2-z", 5000, 100)).unwrap().as_str(),
+        assert_eq!(endpoint("europe", Route::Ids("Ab_2-z", 5000, 100, None)).unwrap().as_str(),
             "https://europe.api.riotgames.com/lol/match/v5/matches/by-puuid/Ab_2-z/ids?start=5000&count=100");
         assert_eq!(endpoint("sea", Route::Match("OC1_123")).unwrap().as_str(),
             "https://sea.api.riotgames.com/lol/match/v5/matches/OC1_123");
@@ -291,10 +301,21 @@ mod tests {
     fn validates_puuid_alphabet_and_length() {
         let long = "a".repeat(101);
         for value in ["", "a/b", "a?b", "a.b", "a\n", "é", &long] {
-            assert!(endpoint("sea", Route::Ids(value, 0, 1)).is_err(), "{value}");
+            assert!(endpoint("sea", Route::Ids(value, 0, 1, None)).is_err(), "{value}");
         }
-        assert!(endpoint("sea", Route::Ids("a", 0, 1)).is_ok());
-        assert!(endpoint("sea", Route::Ids(&"-".repeat(100), 0, 1)).is_ok());
+        assert!(endpoint("sea", Route::Ids("a", 0, 1, None)).is_ok());
+        assert!(endpoint("sea", Route::Ids(&"-".repeat(100), 0, 1, None)).is_ok());
+    }
+
+    #[test]
+    fn appends_end_time_only_within_epoch_bounds() {
+        assert_eq!(endpoint("europe", Route::Ids("abc", 0, 100, Some(1_700_000_000))).unwrap().as_str(),
+            "https://europe.api.riotgames.com/lol/match/v5/matches/by-puuid/abc/ids?start=0&count=100&endTime=1700000000");
+        assert!(endpoint("sea", Route::Ids("abc", 0, 1, Some(1))).is_ok());
+        assert!(endpoint("sea", Route::Ids("abc", 0, 1, Some(MAX_END_TIME))).is_ok());
+        for end_time in [0, MAX_END_TIME + 1, u64::MAX] {
+            assert!(endpoint("sea", Route::Ids("abc", 0, 1, Some(end_time))).is_err(), "{end_time}");
+        }
     }
 
     #[test]
@@ -310,9 +331,9 @@ mod tests {
     #[test]
     fn validates_start_and_count_boundaries() {
         for (start, count) in [(5001, 1), (0, 0), (0, 101)] {
-            assert!(endpoint("sea", Route::Ids("abc", start, count)).is_err());
+            assert!(endpoint("sea", Route::Ids("abc", start, count, None)).is_err());
         }
-        assert!(endpoint("sea", Route::Ids("abc", 5000, 100)).is_ok());
+        assert!(endpoint("sea", Route::Ids("abc", 5000, 100, None)).is_ok());
     }
 
     fn fake(status: StatusCode, retry: Option<u64>, body: &[u8]) -> Result<Value, String> {

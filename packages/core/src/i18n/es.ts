@@ -232,6 +232,9 @@ export const es: Record<keyof typeof en, string> = {
     "settings.riot.title": "Riot API",
     "settings.riot.games": "Partidas para importar",
     "settings.riot.import": "Importar desde Riot",
+    "settings.riot.importOlder": "Importar anteriores",
+    "settings.riot.olderHelp":
+        "Importa partidas jugadas antes de tu partida guardada más antigua.",
     "settings.riot.cancel": "Cancelar",
     "settings.riot.progress":
         "Importando desde Riot: {read}/{maxGames} partidas leídas…",
