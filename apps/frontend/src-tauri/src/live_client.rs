@@ -62,11 +62,13 @@ fn build_client() -> Result<Client, String> {
 }
 
 async fn fetch_path(client: &Client, path: &'static str) -> Result<Reply, String> {
-    let response = match client
-        .get(format!("{LIVE_CLIENT_ORIGIN}{path}"))
-        .send()
-        .await
-    {
+    fetch_url(client, &format!("{LIVE_CLIENT_ORIGIN}{path}"), MAX_BODY).await
+}
+
+/// `url` is only ever built from the constant origin and paths above; the
+/// parameter exists so the classification can be tested on a local server.
+async fn fetch_url(client: &Client, url: &str, max_body: u64) -> Result<Reply, String> {
+    let mut response = match client.get(url).send().await {
         Ok(response) => response,
         Err(error) if error.is_connect() => return Ok(Reply::Unreachable),
         Err(_) => return Err("Could not read the Live Client Data API".to_owned()),
@@ -77,16 +79,20 @@ async fn fetch_path(client: &Client, path: &'static str) -> Result<Reply, String
     }
     if response
         .content_length()
-        .is_some_and(|size| size > MAX_BODY)
+        .is_some_and(|size| size > max_body)
     {
         return Err("Live Client Data response is too large".to_owned());
     }
-    let bytes = response
-        .bytes()
+    let mut bytes: Vec<u8> = vec![];
+    while let Some(chunk) = response
+        .chunk()
         .await
-        .map_err(|_| "Could not read the Live Client Data response".to_owned())?;
-    if bytes.len() as u64 > MAX_BODY {
-        return Err("Live Client Data response is too large".to_owned());
+        .map_err(|_| "Could not read the Live Client Data response".to_owned())?
+    {
+        if (bytes.len() + chunk.len()) as u64 > max_body {
+            return Err("Live Client Data response is too large".to_owned());
+        }
+        bytes.extend_from_slice(&chunk);
     }
     Ok(Reply::Response(
         status.as_u16(),
@@ -220,5 +226,165 @@ mod tests {
         let (result, calls) = run(vec![(ACTIVE_PLAYER_PATH, Ok(Reply::Unreachable))]);
         assert_eq!(result.unwrap(), Value::Null);
         assert_eq!(calls, vec![ACTIVE_PLAYER_PATH]);
+    }
+
+    // --- fetch_url against a real plain-HTTP server on loopback ---
+
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+
+    const TEST_CAP: u64 = 1024;
+
+    fn test_client() -> Client {
+        Client::builder()
+            .timeout(Duration::from_millis(300))
+            .no_proxy()
+            .retry(reqwest::retry::never())
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .unwrap()
+    }
+
+    fn read_request(stream: &mut TcpStream) {
+        let mut seen = vec![];
+        let mut buf = [0u8; 512];
+        while !seen.windows(4).any(|w| w == b"\r\n\r\n") {
+            match stream.read(&mut buf) {
+                Ok(0) | Err(_) => return,
+                Ok(n) => seen.extend_from_slice(&buf[..n]),
+            }
+        }
+    }
+
+    /// Serves one connection with `handler`, returns the URL.
+    fn serve(handler: impl FnOnce(TcpStream) + Send + 'static) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/x", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                read_request(&mut stream);
+                handler(stream);
+            }
+        });
+        url
+    }
+
+    fn canned(raw: String) -> String {
+        serve(move |mut stream| {
+            let _ = stream.write_all(raw.as_bytes());
+        })
+    }
+
+    fn http(status: &str, headers: &str, body: &str) -> String {
+        format!("HTTP/1.1 {status}\r\n{headers}Connection: close\r\n\r\n{body}")
+    }
+
+    fn fetch(url: &str, cap: u64) -> Result<Reply, String> {
+        let client = test_client();
+        tauri::async_runtime::block_on(fetch_url(&client, url, cap))
+    }
+
+    #[test]
+    fn fetch_closed_port_is_unreachable() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/x", listener.local_addr().unwrap());
+        drop(listener);
+        assert!(matches!(fetch(&url, TEST_CAP), Ok(Reply::Unreachable)));
+    }
+
+    #[test]
+    fn fetch_silent_server_is_a_timeout_error() {
+        let url = serve(|stream| {
+            std::thread::sleep(Duration::from_secs(2));
+            drop(stream);
+        });
+        let result = fetch(&url, TEST_CAP);
+        assert_eq!(
+            result.unwrap_err(),
+            "Could not read the Live Client Data API"
+        );
+    }
+
+    #[test]
+    fn fetch_non_success_status_has_a_null_body() {
+        for (line, status) in [("404 Not Found", 404), ("503 Service Unavailable", 503)] {
+            let url = canned(http(line, "Content-Length: 2\r\n", "{}"));
+            match fetch(&url, TEST_CAP) {
+                Ok(Reply::Response(got, Value::Null)) => assert_eq!(got, status),
+                other => panic!("{line}: {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn fetch_json_200_returns_the_value() {
+        let body = r#"{"a":[1,2]}"#;
+        let url = canned(http(
+            "200 OK",
+            &format!("Content-Length: {}\r\n", body.len()),
+            body,
+        ));
+        match fetch(&url, TEST_CAP) {
+            Ok(Reply::Response(200, value)) => assert_eq!(value, json!({"a": [1, 2]})),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn fetch_non_json_200_has_a_null_body() {
+        let body = "not json";
+        let url = canned(http(
+            "200 OK",
+            &format!("Content-Length: {}\r\n", body.len()),
+            body,
+        ));
+        assert!(matches!(
+            fetch(&url, TEST_CAP),
+            Ok(Reply::Response(200, Value::Null))
+        ));
+    }
+
+    #[test]
+    fn fetch_declared_length_over_the_cap_is_an_error() {
+        let url = canned(http("200 OK", "Content-Length: 5000\r\n", "{}"));
+        assert_eq!(
+            fetch(&url, TEST_CAP).unwrap_err(),
+            "Live Client Data response is too large"
+        );
+    }
+
+    #[test]
+    fn fetch_chunked_body_over_the_cap_stops_reading() {
+        // Endless chunked stream: only a cap enforced while reading ends it
+        // with the "too large" error before the timeout does.
+        let url = serve(|mut stream| {
+            let head = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
+            if stream.write_all(head.as_bytes()).is_err() {
+                return;
+            }
+            let chunk = format!("100\r\n{}\r\n", "a".repeat(256));
+            for _ in 0..100_000 {
+                if stream.write_all(chunk.as_bytes()).is_err() {
+                    return;
+                }
+            }
+        });
+        assert_eq!(
+            fetch(&url, TEST_CAP).unwrap_err(),
+            "Live Client Data response is too large"
+        );
+    }
+
+    #[test]
+    fn fetch_chunked_body_within_the_cap_is_read() {
+        let url = canned(http(
+            "200 OK",
+            "Transfer-Encoding: chunked\r\n",
+            "4\r\n[1,2\r\n2\r\n]\n\r\n0\r\n\r\n",
+        ));
+        match fetch(&url, TEST_CAP) {
+            Ok(Reply::Response(200, value)) => assert_eq!(value, json!([1, 2])),
+            other => panic!("{other:?}"),
+        }
     }
 }

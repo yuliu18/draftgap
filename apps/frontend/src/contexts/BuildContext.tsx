@@ -22,13 +22,11 @@ import {
     situationalItems,
 } from "@draftgap/core/src/builds/situational-items";
 import {
-    liveEnemySignals,
-    liveSituationalOptions,
+    liveOptionsFor,
     LiveItemProfiles,
     mapLiveItemProfiles,
-    parseLiveGame,
-    sameLiveChampion,
 } from "@draftgap/core/src/builds/live-enemy-items";
+import { startLivePoller } from "@draftgap/core/src/builds/live-poller";
 import { getTeamDamageDistribution } from "@draftgap/core/src/damage-distribution/damage-distribution";
 import { getPickedChampionKey, useDraft } from "./DraftContext";
 import { Team } from "@draftgap/core/src/models/Team";
@@ -387,36 +385,34 @@ export function createBuildContext() {
                 setLiveGame(undefined);
                 return;
             }
-            let active = true;
-            let timer: ReturnType<typeof setTimeout> | undefined;
-            const poll = () => {
-                getLiveGame()
-                    .catch(() => null)
-                    .then((game) => {
-                        if (!active) return;
-                        setLiveGame(game ?? undefined);
-                        // A failed item.json download leaves no profiles;
-                        // ask again while a game is running.
-                        const profiles = liveProfiles.latest;
-                        if (
-                            game &&
-                            liveProfiles.state === "ready" &&
-                            profiles &&
-                            Object.keys(profiles).length === 0
-                        ) {
-                            void refetchLiveProfiles();
-                        }
-                    })
-                    .finally(() => {
-                        if (active) timer = setTimeout(poll, LIVE_POLL_MS);
-                    });
-            };
-            poll();
+            const stop = startLivePoller({
+                fetch: () => getLiveGame(),
+                onData: (game) => setLiveGame(game ?? undefined),
+                intervalMs: LIVE_POLL_MS,
+                setTimer: (callback, ms) => setTimeout(callback, ms),
+                clearTimer: (timer) => clearTimeout(timer),
+            });
             onCleanup(() => {
-                active = false;
-                clearTimeout(timer);
+                stop();
                 setLiveGame(undefined);
             });
+        }),
+    );
+    // A failed item.json download leaves no profiles; each poll that sees a
+    // game without them asks again (not on every memo run, to avoid a loop).
+    createEffect(
+        on(liveGame, (json) => {
+            const profiles = liveProfiles.latest;
+            if (liveProfiles.state !== "ready" || !profiles) return;
+            const { reloadProfiles } = liveOptionsFor({
+                liveJson: json,
+                dataDragonChampionId: undefined,
+                statsByOrder: undefined,
+                championGames: 0,
+                profiles,
+                boots: [],
+            });
+            if (reloadProfiles) void refetchLiveProfiles();
         }),
     );
     // Up to three options with their reason, only for the player's own
@@ -430,22 +426,16 @@ export function createBuildContext() {
             liveProfiles.state === "refreshing"
                 ? liveProfiles.latest
                 : undefined;
-        const game = parseLiveGame(liveGame());
-        if (!data || key === undefined || !partial || !profiles || !game) {
-            return [];
-        }
-        if (!sameLiveChampion(data.championData[key]?.id, game.self.championId))
-            return [];
-        return liveSituationalOptions(
-            liveEnemySignals(game, profiles),
-            partial.items.statsByOrder,
-            partial.games,
+        if (!data || key === undefined || !partial || !profiles) return [];
+        const { options } = liveOptionsFor({
+            liveJson: liveGame(),
+            dataDragonChampionId: data.championData[key]?.id,
+            statsByOrder: partial.items.statsByOrder,
+            championGames: partial.games,
             profiles,
-            {
-                owned: game.self.items,
-                boots: Object.keys(partial.items.boots ?? {}).map(Number),
-            },
-        );
+            boots: Object.keys(partial.items.boots ?? {}).map(Number),
+        });
+        return options;
     });
 
     return {

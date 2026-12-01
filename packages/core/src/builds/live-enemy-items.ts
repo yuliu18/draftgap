@@ -120,9 +120,15 @@ export function parseLiveGame(json: unknown): LiveGame | undefined {
     const players = json.players
         .map(parsePlayer)
         .filter((p): p is NonNullable<typeof p> => p !== undefined);
-    const self =
-        players.find((p) => p.names.includes(active)) ??
-        players.find((p) => p.names.includes(active.split("#")[0]));
+    // An exact name wins, then the game name alone; either only when one
+    // player has it (two players can share a game name with different tags).
+    const only = (name: string) => {
+        const matches = players.filter((p) => p.names.includes(name));
+        return matches.length === 1 ? matches[0] : matches.length;
+    };
+    const exact = only(active);
+    const byGameName = exact === 0 ? only(active.split("#")[0]) : exact;
+    const self = typeof byGameName === "number" ? undefined : byGameName;
     if (!self) return undefined;
     const strip = ({ championId, team, items }: LivePlayer) => ({
         championId,
@@ -289,4 +295,41 @@ export function liveSituationalOptions(
         }
     }
     return options;
+}
+
+/**
+ * The live options for the build champion, and whether the item profiles must
+ * be downloaded again (a game is running but no profile is loaded).
+ */
+export function liveOptionsFor({
+    liveJson,
+    dataDragonChampionId,
+    statsByOrder,
+    championGames,
+    profiles,
+    boots,
+}: {
+    liveJson: unknown;
+    dataDragonChampionId: string | undefined;
+    statsByOrder: Record<string, { wins: number; games: number }>[] | undefined;
+    championGames: number;
+    profiles: LiveItemProfiles;
+    boots: readonly number[];
+}): { options: LiveOption[]; reloadProfiles: boolean } {
+    const game = parseLiveGame(liveJson);
+    if (!game) return { options: [], reloadProfiles: false };
+    const reloadProfiles = Object.keys(profiles).length === 0;
+    if (!sameLiveChampion(dataDragonChampionId, game.self.championId)) {
+        return { options: [], reloadProfiles };
+    }
+    return {
+        options: liveSituationalOptions(
+            liveEnemySignals(game, profiles),
+            statsByOrder,
+            championGames,
+            profiles,
+            { owned: game.self.items, boots },
+        ),
+        reloadProfiles,
+    };
 }

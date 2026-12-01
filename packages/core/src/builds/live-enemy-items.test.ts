@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
     LIVE_OPTIONS,
     liveEnemySignals,
+    liveOptionsFor,
     liveSituationalOptions,
     mapLiveItemProfiles,
     parseLiveGame,
@@ -143,6 +144,34 @@ describe("parseLiveGame", () => {
     test("falls back to the game name when the active name has no tag", () => {
         expect(
             parseLiveGame({ activePlayerName: "Me", players })?.self.championId,
+        ).toBe("Jinx");
+    });
+
+    test("two players with the game name and an unknown tag is undefined", () => {
+        const shared = [
+            player("Me#EUW", "Jinx", "ORDER", []),
+            player("Me#NA1", "Leona", "CHAOS", []),
+        ];
+        expect(
+            parseLiveGame({ activePlayerName: "Me#XXX", players: shared }),
+        ).toBeUndefined();
+    });
+
+    test("an exact Riot ID wins when the game name is shared", () => {
+        const shared = [
+            player("Me#EUW", "Jinx", "ORDER", []),
+            player("Me#NA1", "Leona", "CHAOS", []),
+        ];
+        expect(
+            parseLiveGame({ activePlayerName: "Me#NA1", players: shared })?.self
+                .championId,
+        ).toBe("Leona");
+    });
+
+    test("a single game-name match is still taken with an unknown tag", () => {
+        expect(
+            parseLiveGame({ activePlayerName: "Me#XXX", players })?.self
+                .championId,
         ).toBe("Jinx");
     });
 
@@ -350,5 +379,70 @@ describe("magic damage", () => {
             choice: { value: 3065 },
         });
         expect(options.map((o) => o.choice.value)).not.toContain(3075);
+    });
+});
+
+describe("liveOptionsFor", () => {
+    const liveJson = {
+        activePlayerName: "Me#EUW",
+        players: [
+            player("Me#EUW", "FiddleSticks", "ORDER", []),
+            player("Foe#EUW", "Jinx", "CHAOS", [3072, 3071]),
+        ],
+    };
+    const statsByOrder = [{ "3143": { wins: 5, games: 10 } }];
+    const base = {
+        liveJson,
+        dataDragonChampionId: "FiddleSticks",
+        statsByOrder,
+        championGames: 10,
+        profiles,
+        boots: [] as number[],
+    };
+
+    test("another champion gives no options", () => {
+        expect(
+            liveOptionsFor({ ...base, dataDragonChampionId: "Jinx" }).options,
+        ).toEqual([]);
+    });
+
+    test("the same champion in another letter case gives options", () => {
+        const result = liveOptionsFor({
+            ...base,
+            dataDragonChampionId: "Fiddlesticks",
+        });
+        expect(result.options.map((o) => o.choice.value)).toEqual([3143]);
+        expect(result.reloadProfiles).toBe(false);
+    });
+
+    test("no game gives no options and no reload", () => {
+        expect(liveOptionsFor({ ...base, liveJson: null })).toEqual({
+            options: [],
+            reloadProfiles: false,
+        });
+        expect(liveOptionsFor({ ...base, liveJson: undefined })).toEqual({
+            options: [],
+            reloadProfiles: false,
+        });
+    });
+
+    test("a game with empty profiles asks to reload them", () => {
+        expect(liveOptionsFor({ ...base, profiles: {} })).toEqual({
+            options: [],
+            reloadProfiles: true,
+        });
+    });
+});
+
+describe("parseLiveGame with a shared exact name", () => {
+    test("an active name that matches two players exactly is undefined", () => {
+        const players = [
+            player("Me#EUW", "Jinx", "ORDER", []),
+            player("Me#NA1", "Darius", "CHAOS", []),
+        ];
+        // Both have riotIdGameName "Me".
+        expect(
+            parseLiveGame({ activePlayerName: "Me", players }),
+        ).toBeUndefined();
     });
 });
