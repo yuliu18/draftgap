@@ -1,0 +1,10 @@
+{
+  "title": "Análisis del draft",
+  "brief": "Bring the upstream 'Análisis del draft' view (coloured round icons, capitalised empty states, decimals with a point) to the Pro UI used by Selección, Build and Cuenta, for a solo queue player who wants to know in seconds whether the draft favours their team and why.",
+  "feature": "odd/tasks/personal-draft.md",
+  "artboards": [
+    { "file": "01-marcador.html", "title": "A · Marcador", "tradeoff": "One score bar and one factor table, then each team by champion: dense and complete like today's data, but the reader works out the why", "width": 1280, "height": 800 },
+    { "file": "02-explicado.html", "title": "B · Explicado", "tradeoff": "A verdict sentence, diverging bars per factor and the 3-4 key matchups and duos: fastest to read, the per-champion detail is one click away", "width": 1280, "height": 800 },
+    { "file": "03-por-linea.html", "title": "C · Por línea", "tradeoff": "Five lane rows ally vs rival with who wins each lane, duos below: matches how players think about a draft, shows less of the base winrate maths", "width": 1280, "height": 800 }
+  ]
+}

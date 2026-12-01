@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A · Marcador — Análisis del draft</title>
+<style>
+:root{--bg:#0d0f12;--s1:#14171c;--s2:#1a1e25;--s3:#222730;--ln:#262b34;--ln2:#363d4a;--tx:#e6e9ee;--mu:#9aa3b0;--dim:#8a93a0;--ac:#4c9bff;--acb:#10233d;--pos:#4cc38a;--neg:#ef6f6a;--redln:#5b2a2a;--font:-apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.45 var(--font)}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+header.top{height:48px;display:flex;align-items:center;gap:24px;padding:0 16px;background:var(--s1);border-bottom:1px solid var(--ln)}
+.brand{font-weight:700;font-size:19px;letter-spacing:-.02em}.brand span{color:var(--ac)}
+nav a{color:var(--mu);text-decoration:none;padding:14px 12px;border-bottom:2px solid transparent}nav a[aria-current]{color:var(--tx);border-color:var(--ac)}
+main{padding:16px;display:grid;gap:16px}
+.panel{background:var(--s1);border:1px solid var(--ln);border-radius:8px}
+.ph{height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--ln)}
+.ph h2{margin:0;font-size:12px;font-weight:600;color:var(--mu)}
+.btn{font:inherit;font-size:12px;color:var(--tx);background:var(--s2);border:1px solid var(--ln2);border-radius:6px;padding:5px 10px;cursor:pointer}
+.score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:18px 24px;gap:24px}
+.team{display:flex;flex-direction:column;gap:4px}.team.r{text-align:right}
+.team .lbl{font-size:11px;color:var(--mu)}.team .wr{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.ally{color:var(--ac)}.rival{color:var(--neg)}
+.bar{width:420px}.bar .track{height:10px;border-radius:5px;background:var(--neg);overflow:hidden}.bar .fill{height:100%;width:53.4%;background:var(--ac)}
+.bar p{margin:8px 0 0;text-align:center;color:var(--mu);font-size:12px}.bar b{color:var(--tx)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:11px;font-weight:500;color:var(--dim);text-align:right;padding:8px 16px;border-bottom:1px solid var(--ln)}
+th:first-child,td:first-child{text-align:left}
+td{padding:9px 16px;border-bottom:1px solid var(--ln);text-align:right}
+tr:last-child td{border-bottom:0}
+.d{font-weight:600}.d.p{color:var(--pos)}.d.n{color:var(--neg)}
+.tot td{font-weight:700;background:var(--s2)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.champ{display:flex;align-items:center;gap:8px}.ic{width:22px;height:22px;border-radius:4px;background:var(--s3);display:inline-grid;place-items:center;font-size:10px;color:var(--mu)}
+.role{color:var(--mu);font-size:12px}
+.note{padding:8px 16px 12px;color:var(--dim);font-size:12px;margin:0}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand" aria-label="Pickwise">pick<span>wise</span></div>
+<nav aria-label="Fases"><a href="#" aria-current="page">Selección</a><a href="#">Build</a><a href="#">Partida</a><a href="#">Cuenta</a></nav></header>
+<main>
+<section class="panel" aria-labelledby="t1">
+  <div class="ph"><h2 id="t1">Análisis del draft</h2><button class="btn" type="button">← Opciones de campeón</button></div>
+  <div class="score">
+    <div class="team"><span class="lbl">Tu equipo</span><span class="wr ally">53,4 %</span></div>
+    <div class="bar" role="img" aria-label="Probabilidad estimada: tu equipo 53,4 %, rival 46,6 %">
+      <div class="track"><div class="fill"></div></div>
+      <p>Ventaja de <b>+3,4 pts</b>, sobre todo por enfrentamientos</p>
+    </div>
+    <div class="team r"><span class="lbl">Rival</span><span class="wr rival">46,6 %</span></div>
+  </div>
+  <table aria-label="Factores del draft">
+    <thead><tr><th>Factor</th><th>Tu equipo</th><th>Rival</th><th>Diferencia</th></tr></thead>
+    <tbody>
+      <tr><td>Campeones (winrate base)</td><td>51,2 %</td><td>50,6 %</td><td class="d p">+0,6</td></tr>
+      <tr><td>Enfrentamientos</td><td>52,8 %</td><td>47,2 %</td><td class="d p">+2,8</td></tr>
+      <tr><td>Dúos</td><td>50,3 %</td><td>50,9 %</td><td class="d n">−0,6</td></tr>
+      <tr class="tot"><td>Total</td><td>53,4 %</td><td>46,6 %</td><td class="d p">+3,4</td></tr>
+    </tbody>
+  </table>
+</section>
+<div class="grid2">
+  <section class="panel" aria-labelledby="t2">
+    <div class="ph"><h2 id="t2">Tu equipo · por campeón</h2></div>
+    <table><thead><tr><th>Campeón</th><th>Base</th><th>Enfrent.</th><th>Dúo</th><th>Total</th></tr></thead><tbody>
+      <tr><td><span class="champ"><span class="ic">D</span>Darius <span class="role">Top</span></span></td><td>50,8</td><td class="d p">+1,9</td><td>+0,2</td><td>52,9</td></tr>
+      <tr><td><span class="champ"><span class="ic">L</span>Lee Sin <span class="role">Jungla</span></span></td><td>48,9</td><td>+0,4</td><td class="d n">−0,5</td><td>48,8</td></tr>
+      <tr><td><span class="champ"><span class="ic">A</span>Ahri <span class="role">Medio</span></span></td><td>51,6</td><td class="d p">+1,2</td><td>+0,1</td><td>52,9</td></tr>
+      <tr><td><span class="champ"><span class="ic">J</span>Jinx <span class="role">Tirador</span></span></td><td>51,9</td><td>−0,3</td><td class="d n">−0,7</td><td>50,9</td></tr>
+      <tr><td><span class="champ"><span class="ic">T</span>Thresh <span class="role">Apoyo</span></span></td><td>50,4</td><td>+0,4</td><td>+0,3</td><td>51,1</td></tr>
+    </tbody></table>
+  </section>
+  <section class="panel" aria-labelledby="t3">
+    <div class="ph"><h2 id="t3">Rival · por campeón</h2></div>
+    <table><thead><tr><th>Campeón</th><th>Base</th><th>Enfrent.</th><th>Dúo</th><th>Total</th></tr></thead><tbody>
+      <tr><td><span class="champ"><span class="ic">G</span>Garen <span class="role">Top</span></span></td><td>51,0</td><td class="d n">−1,9</td><td>+0,1</td><td>49,2</td></tr>
+      <tr><td><span class="champ"><span class="ic">V</span>Vi <span class="role">Jungla</span></span></td><td>50,7</td><td>−0,4</td><td>+0,4</td><td>50,7</td></tr>
+      <tr><td><span class="champ"><span class="ic">S</span>Syndra <span class="role">Medio</span></span></td><td>49,8</td><td class="d n">−1,2</td><td>+0,2</td><td>48,8</td></tr>
+      <tr><td><span class="champ"><span class="ic">C</span>Caitlyn <span class="role">Tirador</span></span></td><td>50,2</td><td>+0,3</td><td class="d p">+0,6</td><td>51,1</td></tr>
+      <tr><td><span class="champ"><span class="ic">L</span>Lux <span class="role">Apoyo</span></span></td><td>51,3</td><td>−0,4</td><td>+0,5</td><td>51,4</td></tr>
+    </tbody></table>
+    <p class="note">Valores en % y puntos sobre el 50 %. Datos de esmeralda+, parche 26.23.</p>
+  </section>
+</div>
+</main>
+</body>
+</html>
