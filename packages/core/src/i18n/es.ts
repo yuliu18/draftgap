@@ -497,6 +497,19 @@ export const es: Record<keyof typeof en, string> = {
     "build.situational.physical": "Su equipo: {share} de daño físico",
     "build.situational.mixed": "Su equipo inflige daño mixto",
     "build.situational.unknown": "Aún no se conocen los campeones rivales",
+    "build.situational.live.title": "Opciones según los objetos enemigos",
+    "build.situational.live.physicalDamage":
+        "Daño físico de los enemigos: {amount} en objetos ({champions})",
+    "build.situational.live.magicDamage":
+        "Daño mágico de los enemigos: {amount} en objetos ({champions})",
+    "build.situational.live.healing":
+        "Curación: {champions} con robo de vida u omnivampirismo",
+    "build.situational.live.armor":
+        "Armadura: {champions} con {amount} en objetos",
+    "build.situational.live.magicResist":
+        "Resistencia mágica: {champions} con {amount} en objetos",
+    "build.situational.live.note":
+        "Son opciones a partir de los objetos que lleva ahora el equipo rival. Tú decides qué comprar.",
     "build.import.block.start": "Inicio",
     "build.import.block.boots": "Botas",
     "build.import.block.core": "Build (en orden)",

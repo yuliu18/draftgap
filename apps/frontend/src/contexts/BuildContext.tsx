@@ -21,6 +21,13 @@ import {
     mapItemDefenseTags,
     situationalItems,
 } from "@draftgap/core/src/builds/situational-items";
+import {
+    liveEnemySignals,
+    liveSituationalOptions,
+    LiveItemProfiles,
+    mapLiveItemProfiles,
+    parseLiveGame,
+} from "@draftgap/core/src/builds/live-enemy-items";
 import { getTeamDamageDistribution } from "@draftgap/core/src/damage-distribution/damage-distribution";
 import { getPickedChampionKey, useDraft } from "./DraftContext";
 import { Team } from "@draftgap/core/src/models/Team";
@@ -32,29 +39,46 @@ import { DEFAULT_BUILD_TIER } from "@draftgap/core/src/builds/lolalytics-page";
 import { rankedQueueFor } from "@draftgap/core/src/scouting/game-queue";
 import { useMedia } from "../hooks/useMedia";
 import { getGameStatus } from "../api/scouting-api";
+import { getLiveGame } from "../api/live-client-api";
 import { getOwnRankTiers } from "../api/own-rank-api";
 import { fetchLolalyticsPage } from "../api/lolalytics-api";
 
-const defenseTagsCache = new Map<string, Promise<ItemDefenseTags>>();
+const itemJsonCache = new Map<string, Promise<unknown>>();
 
-function loadDefenseTags(version: string) {
-    const cached = defenseTagsCache.get(version);
+// One download of item.json per version for both the defense tags and the live
+// item profiles. A failed download resolves to undefined and is not cached.
+function loadItemJson(version: string) {
+    const cached = itemJsonCache.get(version);
     if (cached) return cached;
     const request = fetch(
         `https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/item.json`,
     )
         .then(async (response) => {
             if (!response.ok) throw new Error(`item.json: ${response.status}`);
-            return mapItemDefenseTags(await response.json());
+            return (await response.json()) as unknown;
         })
-        .catch((): ItemDefenseTags => {
+        .catch((): undefined => {
             // Not cached: the next build asks again.
-            defenseTagsCache.delete(version);
-            return {};
+            itemJsonCache.delete(version);
+            return undefined;
         });
-    defenseTagsCache.set(version, request);
+    itemJsonCache.set(version, request);
     return request;
 }
+
+async function loadDefenseTags(version: string): Promise<ItemDefenseTags> {
+    const json = await loadItemJson(version);
+    return json === undefined ? {} : mapItemDefenseTags(json);
+}
+
+async function loadLiveItemProfiles(
+    version: string,
+): Promise<LiveItemProfiles> {
+    const json = await loadItemJson(version);
+    return json === undefined ? {} : mapLiveItemProfiles(json);
+}
+
+const LIVE_POLL_MS = 10_000;
 
 export function createBuildContext() {
     const { allyTeam, opponentTeam, ownAllyIndex, selection } = useDraft();
@@ -338,6 +362,78 @@ export function createBuildContext() {
         };
     });
 
+    const [liveProfiles] = createResource(
+        () => {
+            const version = dataset()?.version;
+            return version ? ([version, championKey()] as const) : undefined;
+        },
+        ([version]) => loadLiveItemProfiles(version),
+    );
+
+    // Live Client data, polled only on desktop while the Build view shows a
+    // pick. One request at a time: the next poll starts 10 s after the last
+    // one settles. Errors and "no game" clear the data.
+    const liveSource = createMemo(
+        () =>
+            isDesktop &&
+            currentDraftView().type === "builds" &&
+            buildPick() !== undefined,
+    );
+    const [liveGame, setLiveGame] = createSignal<unknown>();
+    createEffect(
+        on(liveSource, (open) => {
+            if (!open) {
+                setLiveGame(undefined);
+                return;
+            }
+            let active = true;
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            const poll = () => {
+                getLiveGame()
+                    .catch(() => null)
+                    .then((game) => {
+                        if (active) setLiveGame(game ?? undefined);
+                    })
+                    .finally(() => {
+                        if (active) timer = setTimeout(poll, LIVE_POLL_MS);
+                    });
+            };
+            poll();
+            onCleanup(() => {
+                active = false;
+                clearTimeout(timer);
+                setLiveGame(undefined);
+            });
+        }),
+    );
+    // Up to three options with their reason, only for the player's own
+    // champion: browsing an ally's build shows nothing live.
+    const liveOptions = createMemo(() => {
+        const data = dataset();
+        const key = championKey();
+        const partial = partialBuildDataset();
+        const profiles =
+            liveProfiles.state === "ready" ||
+            liveProfiles.state === "refreshing"
+                ? liveProfiles.latest
+                : undefined;
+        const game = parseLiveGame(liveGame());
+        if (!data || key === undefined || !partial || !profiles || !game) {
+            return [];
+        }
+        if (data.championData[key]?.id !== game.self.championId) return [];
+        return liveSituationalOptions(
+            liveEnemySignals(game, profiles),
+            partial.items.statsByOrder,
+            partial.games,
+            profiles,
+            {
+                owned: game.self.items,
+                boots: Object.keys(partial.items.boots ?? {}).map(Number),
+            },
+        );
+    });
+
     return {
         query,
         championKey,
@@ -349,6 +445,7 @@ export function createBuildContext() {
         buildAnalysisResult,
         recommendedBuild,
         situational,
+        liveOptions,
         buildPick,
         setBuildPick,
         selectedEntity,

@@ -7,6 +7,7 @@ use std::os::windows::process::CommandExt;
 
 mod champ_select_hover;
 mod lcu_import;
+mod live_client;
 mod llm;
 mod lolalytics;
 mod own_rank;
@@ -228,6 +229,7 @@ fn main() {
             own_rank::get_own_rank,
             scouting::get_scouting_snapshot,
             scouting::get_game_status,
+            live_client::get_live_game,
             lcu_import::import_rune_page,
             lcu_import::import_item_set,
             champ_select_hover::hover_champion,

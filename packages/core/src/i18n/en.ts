@@ -476,6 +476,18 @@ export const en = {
     "build.situational.physical": "Enemy team: {share} physical damage",
     "build.situational.mixed": "Enemy team deals mixed damage",
     "build.situational.unknown": "Enemy picks aren't known yet",
+    "build.situational.live.title": "Options based on enemy items",
+    "build.situational.live.physicalDamage":
+        "Enemy physical damage: {amount} in items ({champions})",
+    "build.situational.live.magicDamage":
+        "Enemy magic damage: {amount} in items ({champions})",
+    "build.situational.live.healing":
+        "Healing: {champions} with life steal or omnivamp",
+    "build.situational.live.armor": "Armor: {champions} with {amount} in items",
+    "build.situational.live.magicResist":
+        "Magic resist: {champions} with {amount} in items",
+    "build.situational.live.note":
+        "These are options taken from the items the enemy team has now. You decide what to buy.",
     "build.import.block.start": "Start",
     "build.import.block.boots": "Boots",
     "build.import.block.core": "Build (in order)",

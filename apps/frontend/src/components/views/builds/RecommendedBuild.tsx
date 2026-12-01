@@ -14,7 +14,13 @@ import {
 import { SkillOrder } from "@draftgap/core/src/models/build/BuildDataset";
 import { Role } from "@draftgap/core/src/models/Role";
 import { ratingToWinrate } from "@draftgap/core/src/rating/ratings";
-import { itemName, runePathName, summonerSpellName } from "../../../utils/i18n";
+import type { LiveSignal } from "@draftgap/core/src/builds/live-enemy-items";
+import {
+    championName,
+    itemName,
+    runePathName,
+    summonerSpellName,
+} from "../../../utils/i18n";
 import { ProPanel, ProPanelHead } from "../../common/Pro";
 import { Rune } from "./RuneTable";
 import { tooltip } from "../../../directives/tooltip";
@@ -128,6 +134,7 @@ export function RecommendedBuild() {
                             </For>
                         </div>
                         <SituationalItems />
+                        <LiveSituationalItems />
                     </ProPanel>
                     <div class="flex min-w-0 flex-col gap-4">
                         <Show when={b().skillOrder}>
@@ -399,6 +406,68 @@ function SituationalItems() {
                         )}
                     </For>
                 </div>
+            </section>
+        </Show>
+    );
+}
+
+function LiveSituationalItems() {
+    const { t } = useI18n();
+    const { number } = useBuildNumbers();
+    const { liveOptions } = useBuild();
+    const { dataset } = useDataset();
+    const { config } = useUser();
+    const reason = (signal: LiveSignal) => {
+        const byId = new Map(
+            Object.values(dataset()?.championData ?? {}).map((c) => [c.id, c]),
+        );
+        return t(`build.situational.live.${signal.kind}`, {
+            amount: number(signal.amount ?? 0),
+            champions: signal.championIds
+                .map((id) => {
+                    const champion = byId.get(id);
+                    return champion ? championName(champion, config) : id;
+                })
+                .join(", "),
+        });
+    };
+
+    return (
+        <Show when={liveOptions().length > 0}>
+            <section class="border-t border-pg-ln px-3 py-3">
+                <h3 class="text-sm font-semibold text-pg-tx">
+                    {t("build.situational.live.title")}
+                </h3>
+                <div class="divide-y divide-pg-ln">
+                    <For each={liveOptions()}>
+                        {(option) => (
+                            <div class="space-y-1 py-2">
+                                <div class="grid grid-cols-[minmax(0,1fr)_5.5rem] items-center gap-2 break-words">
+                                    <ItemIcons
+                                        ids={[option.choice.value]}
+                                        names
+                                    />
+                                    <span class="text-right">
+                                        <ChoiceStats
+                                            choice={{
+                                                games: option.choice.games,
+                                                winrate:
+                                                    option.choice.rawWinrate,
+                                                lowConfidence: false,
+                                            }}
+                                        />
+                                    </span>
+                                </div>
+                                <p class="text-xs text-pg-mu">
+                                    {reason(option.signal)}
+                                </p>
+                            </div>
+                        )}
+                    </For>
+                </div>
+                <p class="text-xs text-pg-mu">
+                    {t("build.situational.live.note")}
+                </p>
             </section>
         </Show>
     );
