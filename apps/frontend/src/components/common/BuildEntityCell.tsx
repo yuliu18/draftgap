@@ -148,7 +148,7 @@ export const BuildEntityCell = (props: Props) => {
                 />
             </Show>
             <Show when={!props.hideName || !imageSrc()}>
-                <span class="uppercase">
+                <span class="text-pg-tx">
                     {props.nameMaxLength
                         ? overflowEllipsis(name(), props.nameMaxLength)
                         : name()}

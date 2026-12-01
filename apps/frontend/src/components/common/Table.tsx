@@ -46,28 +46,17 @@ export function Table<T>(props: Props<T> & JSX.HTMLAttributes<HTMLDivElement>) {
             ref={tableEl}
             {...props}
             class={cn(
-                "overflow-auto max-h-full max-w-full",
-                !pro() && "rounded-md",
+                "overflow-auto max-h-full max-w-full font-pro",
                 props.class,
             )}
         >
             <table
                 class={cn(
                     "min-w-full",
-                    pro()
-                        ? "border-collapse text-[13px] leading-4 tabular-nums"
-                        : "text-lg md:text-xl lg:text-2xl",
+                    "border-collapse text-[13px] leading-4 tabular-nums text-pg-tx",
                 )}
-                classList={{
-                    "divide-y divide-neutral-700": !pro() && rows.length > 0,
-                }}
             >
-                <thead
-                    class={cn(
-                        "sticky top-0 z-1",
-                        pro() ? "bg-pg-s1" : "bg-neutral-900",
-                    )}
-                >
+                <thead class="sticky top-0 z-1 bg-pg-s1">
                     <For each={props.table.getHeaderGroups()}>
                         {(headerGroup) => (
                             <tr>
@@ -76,9 +65,7 @@ export function Table<T>(props: Props<T> & JSX.HTMLAttributes<HTMLDivElement>) {
                                         <th
                                             scope="col"
                                             class={cn(
-                                                pro()
-                                                    ? "h-8 px-2 text-left text-[11px] font-medium text-pg-dim whitespace-nowrap border-b border-pg-ln transition-colors"
-                                                    : "py-3 px-2 text-left font-normal uppercase w-full whitespace-nowrap transition-colors",
+                                                "h-8 px-2 text-left text-[11px] font-medium text-pg-dim whitespace-nowrap border-b border-pg-ln transition-colors",
                                                 {
                                                     "pl-4": i() === 0,
                                                     "pr-4":
@@ -86,11 +73,7 @@ export function Table<T>(props: Props<T> & JSX.HTMLAttributes<HTMLDivElement>) {
                                                         headerGroup.headers
                                                             .length -
                                                             1,
-                                                    "hover:bg-neutral-800 cursor-default":
-                                                        !pro() &&
-                                                        header.column.getCanSort(),
                                                     "hover:text-pg-tx cursor-default":
-                                                        pro() &&
                                                         header.column.getCanSort(),
                                                 },
                                                 (
@@ -143,13 +126,7 @@ export function Table<T>(props: Props<T> & JSX.HTMLAttributes<HTMLDivElement>) {
                         )}
                     </For>
                 </thead>
-                <tbody
-                    class={cn(
-                        pro()
-                            ? "bg-pg-s1"
-                            : "divide-y divide-neutral-800 bg-primary",
-                    )}
-                >
+                <tbody class="bg-pg-s1">
                     <Show when={paddingTop() > 0}>
                         <tr>
                             <td style={{ height: `${paddingTop()}px` }} />
@@ -168,14 +145,12 @@ export function Table<T>(props: Props<T> & JSX.HTMLAttributes<HTMLDivElement>) {
                                     disabled={!props.rowContextMenu}
                                     class={cn(
                                         "transition duration-200 ease-out group/row",
-                                        pro() &&
-                                            "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-pg-ac",
+                                        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-pg-ac",
                                     )}
                                     classList={{
-                                        "hover:bg-neutral-800":
-                                            !pro() && Boolean(props.onClickRow),
-                                        "hover:bg-pg-s2":
-                                            pro() && Boolean(props.onClickRow),
+                                        "hover:bg-pg-s2": Boolean(
+                                            props.onClickRow,
+                                        ),
                                         [props.rowClassName?.(row) ?? ""]: true,
                                     }}
                                     onClick={(e) => props.onClickRow?.(row, e)}
@@ -192,15 +167,14 @@ export function Table<T>(props: Props<T> & JSX.HTMLAttributes<HTMLDivElement>) {
                                                 class={cn(
                                                     pro()
                                                         ? "h-14 whitespace-nowrap px-2 border-b border-pg-ln group/cell transition-colors"
-                                                        : "whitespace-nowrap py-3 px-2 group/cell transition-colors",
-                                                    pro() &&
-                                                        ((
-                                                            cell.column
-                                                                .columnDef
-                                                                .meta as any
-                                                        )?.align === "left"
-                                                            ? "text-left"
-                                                            : "text-right"),
+                                                        : "whitespace-nowrap py-3 px-2 border-b border-pg-ln group/cell transition-colors",
+                                                    (
+                                                        cell.column.columnDef
+                                                            .meta as any
+                                                    )?.align === "left" ||
+                                                        !pro()
+                                                        ? "text-left"
+                                                        : "text-right",
                                                     {
                                                         "pl-4": i() === 0,
                                                         "pr-4":
@@ -208,7 +182,7 @@ export function Table<T>(props: Props<T> & JSX.HTMLAttributes<HTMLDivElement>) {
                                                             row.getVisibleCells()
                                                                 .length -
                                                                 1,
-                                                        "hover:bg-neutral-800 cursor-default":
+                                                        "hover:bg-pg-s2 cursor-default":
                                                             !pro() &&
                                                             Boolean(
                                                                 (
@@ -255,11 +229,7 @@ export function Table<T>(props: Props<T> & JSX.HTMLAttributes<HTMLDivElement>) {
                     <Show when={rows().length === 0}>
                         <tr>
                             <td
-                                class={
-                                    pro()
-                                        ? "py-6 px-2 text-center text-pg-dim"
-                                        : "py-6 px-2 text-center uppercase text-lg text-neutral-500"
-                                }
+                                class="py-6 px-2 text-center text-[13px] text-pg-mu"
                                 colspan="100%"
                             >
                                 {t("common.noResults")}
@@ -273,7 +243,7 @@ export function Table<T>(props: Props<T> & JSX.HTMLAttributes<HTMLDivElement>) {
                         .flatMap((g) => g.headers)
                         .some((h) => h.column.columnDef.footer)}
                 >
-                    <tfoot class="bg-neutral-900">
+                    <tfoot class="bg-pg-s1">
                         <For each={props.table.getFooterGroups()}>
                             {(footerGroup) => (
                                 <tr>
@@ -282,7 +252,7 @@ export function Table<T>(props: Props<T> & JSX.HTMLAttributes<HTMLDivElement>) {
                                             <th
                                                 scope="col"
                                                 class={cn(
-                                                    "py-3 px-2 text-left font-normal uppercase w-full",
+                                                    "py-2 px-2 text-left text-[11px] font-medium text-pg-dim border-t border-pg-ln",
                                                     {
                                                         "pl-4": i() === 0,
                                                         "pr-4":
