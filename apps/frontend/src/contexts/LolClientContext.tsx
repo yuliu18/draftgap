@@ -97,6 +97,8 @@ export const createLolClientContext = () => {
         setTeamBans,
         setOwnedChampions,
         setOwnAllyIndex,
+        setOwnPickIntent,
+        setOwnRole,
         selection,
         selectNextPick,
     } = useDraft();
@@ -214,6 +216,17 @@ export const createLolClientContext = () => {
                 ({ cellId }) => cellId === session.localPlayerCellId,
             );
             setOwnAllyIndex(localIndex < 0 ? undefined : localIndex);
+
+            // The player's own hover stays out of the draft slots (see
+            // processSelection); it only feeds the ban suggestions.
+            const own = localIndex < 0 ? undefined : session.myTeam[localIndex];
+            const ownIntent = own?.championId || own?.championPickIntent;
+            setOwnPickIntent(ownIntent ? String(ownIntent) : undefined);
+            setOwnRole(
+                own?.assignedPosition
+                    ? getRole(own.assignedPosition)
+                    : undefined,
+            );
 
             let draftChanged = firstTime;
             for (let i = 0; i < session.myTeam.length; i++) {

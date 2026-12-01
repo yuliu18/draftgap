@@ -323,6 +323,19 @@ export const en = {
     "ban.col.value": "Ban value",
     "ban.col.value.tip":
         "Expected enemy winrate removed by banning this champion: how much better it does in this draft than their alternatives, weighted by how likely they pick it",
+    "ban.lane.intent": "For your lane: {role} · against {name} (marked)",
+    "ban.lane.pool":
+        "For your lane: {role} · against your most played: {names}",
+    "ban.lane.none": "For your lane: {role} · no champion of yours yet",
+    "ban.lane.modeLane": "Your lane",
+    "ban.lane.modeTeam": "Whole team",
+    "ban.lane.against": "Against {name}: {value} pts",
+    "ban.lane.noData": "No matchup data against your champion",
+    "ban.lane.threatTitle": "Lane winrate change for your champion",
+    "ban.lane.winrate.tip":
+        "How much this champion changes your champion's lane winrate compared to its average winrate in this role",
+    "ban.lane.value.tip":
+        "Lane winrate your champion loses against this champion, weighted by how likely they pick it in this lane",
     "client.sync": "Sync with league client",
     "client.disabled": "Client disabled",
     "client.connected": "Client connected",

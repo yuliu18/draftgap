@@ -341,6 +341,18 @@ export const es: Record<keyof typeof en, string> = {
     "ban.col.value": "Valor del ban",
     "ban.col.value.tip":
         "Winrate enemigo esperado que se elimina al banear a este campeón: cuánto mejor rinde en este draft que sus alternativas, ponderado por la probabilidad de que lo elijan",
+    "ban.lane.intent": "Para tu línea: {role} · contra {name} (marcado)",
+    "ban.lane.pool": "Para tu línea: {role} · contra tus más jugados: {names}",
+    "ban.lane.none": "Para tu línea: {role} · sin campeón tuyo todavía",
+    "ban.lane.modeLane": "Tu línea",
+    "ban.lane.modeTeam": "Todo el equipo",
+    "ban.lane.against": "Contra {name}: {value} pts",
+    "ban.lane.noData": "No hay datos de cruce contra tu campeón",
+    "ban.lane.threatTitle": "Cambio en el winrate de línea de tu campeón",
+    "ban.lane.winrate.tip":
+        "Cuánto cambia este campeón el winrate de línea de tu campeón respecto a su winrate medio en este rol",
+    "ban.lane.value.tip":
+        "Winrate de línea que pierde tu campeón contra este campeón, ponderado por la probabilidad de que lo elijan en esta línea",
     "client.sync": "Sincronizar con el cliente de League",
     "client.disabled": "Cliente desactivado",
     "client.connected": "Cliente conectado",

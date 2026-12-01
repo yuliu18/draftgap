@@ -8,6 +8,7 @@ import {
 } from "@tanstack/solid-table";
 import { createSignal, For, JSXElement, Show } from "solid-js";
 import { BanRoleThreat, BanSuggestion } from "@draftgap/core/src/draft/bans";
+import { LaneBanSuggestion } from "@draftgap/core/src/draft/lane-bans";
 import { Role } from "@draftgap/core/src/models/Role";
 import { useI18n } from "../../contexts/I18nContext";
 import { useDraft } from "../../contexts/DraftContext";
@@ -58,12 +59,57 @@ function HeaderWithTooltip(props: { label: string; tooltip: JSXElement }) {
     );
 }
 
-function ThreatBreakdown(props: { threats: BanRoleThreat[] }) {
+function LaneDeltas(props: {
+    deltas: { championKey: string; delta: number }[];
+}) {
+    const { t, localeTag } = useI18n();
+    const { dataset } = useDataset();
+    const { config } = useUser();
+
+    return (
+        <Show
+            when={props.deltas.length > 0}
+            fallback={
+                <span class="text-neutral-400">{t("ban.lane.noData")}</span>
+            }
+        >
+            <For each={props.deltas}>
+                {(d) => (
+                    <span class={pointsClass(d.delta / 100)}>
+                        {t("ban.lane.against", {
+                            name: championName(
+                                dataset()!.championData[d.championKey],
+                                config,
+                            ),
+                            value: d.delta.toLocaleString(localeTag(), {
+                                signDisplay: "exceptZero",
+                                minimumFractionDigits: 1,
+                                maximumFractionDigits: 1,
+                            }),
+                        })}
+                    </span>
+                )}
+            </For>
+        </Show>
+    );
+}
+
+function ThreatBreakdown(props: {
+    threats: BanRoleThreat[];
+    laneDeltas?: { championKey: string; delta: number }[];
+}) {
     const { t, roleName } = useI18n();
 
     return (
         <div class="flex flex-col gap-1 text-base normal-case">
-            <span class="text-neutral-400">{t("ban.threatTitle")}</span>
+            <span class="text-neutral-400">
+                {props.laneDeltas
+                    ? t("ban.lane.threatTitle")
+                    : t("ban.threatTitle")}
+            </span>
+            <Show when={props.laneDeltas}>
+                <LaneDeltas deltas={props.laneDeltas!} />
+            </Show>
             <For each={props.threats}>
                 {(threat) => (
                     <div class="flex items-center gap-2">
@@ -126,8 +172,30 @@ export default function BanTable() {
     const { isDesktop } = useMedia();
     const { selection, select, banChampion } = useDraft();
     const { search } = useDraftFilters();
-    const { banSuggestions } = useDraftSuggestions();
-    const { t } = useI18n();
+    const { banSuggestions, banLane } = useDraftSuggestions();
+    const { banLaneMode, setBanLaneMode } = useDraft();
+    const { t, roleName } = useI18n();
+
+    const laneMode = () => banLane() !== undefined && banLaneMode();
+    const laneDeltas = (suggestion: BanSuggestion) =>
+        laneMode()
+            ? ((suggestion as LaneBanSuggestion).laneDeltas ?? [])
+            : undefined;
+    const laneHeader = () => {
+        const lane = banLane();
+        if (!lane) return "";
+        const role = roleName(lane.role);
+        const names = lane.champions.map((c) =>
+            championName(dataset()!.championData[c.championKey], config),
+        );
+        if (lane.source === "intent") {
+            return t("ban.lane.intent", { role, name: names[0]! });
+        }
+        if (lane.source === "pool") {
+            return t("ban.lane.pool", { role, names: names.join(", ") });
+        }
+        return t("ban.lane.none", { role });
+    };
 
     const filteredSuggestions = () => {
         let filtered = banSuggestions();
@@ -234,7 +302,11 @@ export default function BanTable() {
             header: () => (
                 <HeaderWithTooltip
                     label={t("ban.col.winrate")}
-                    tooltip={t("ban.col.winrate.tip")}
+                    tooltip={t(
+                        laneMode()
+                            ? "ban.lane.winrate.tip"
+                            : "ban.col.winrate.tip",
+                    )}
                 />
             ),
             accessorFn: (suggestion) => mainThreat(suggestion).delta,
@@ -252,7 +324,9 @@ export default function BanTable() {
             header: () => (
                 <HeaderWithTooltip
                     label={t("ban.col.value")}
-                    tooltip={t("ban.col.value.tip")}
+                    tooltip={t(
+                        laneMode() ? "ban.lane.value.tip" : "ban.col.value.tip",
+                    )}
                 />
             ),
             accessorFn: (suggestion) => suggestion.score,
@@ -267,6 +341,7 @@ export default function BanTable() {
                             content: (
                                 <ThreatBreakdown
                                     threats={info.row.original.threats}
+                                    laneDeltas={laneDeltas(info.row.original)}
                                 />
                             ),
                         }}
@@ -312,16 +387,46 @@ export default function BanTable() {
     );
 
     return (
-        <Table
-            table={table}
-            onClickRow={ban}
-            rowContextMenu={(row) => (
-                <ChampionContextMenuContent
-                    championKey={row.original.championKey}
-                    role={mainThreat(row.original).role}
-                />
-            )}
-            id="ban-table"
-        />
+        <>
+            <Show when={banLane()}>
+                <div class="flex shrink-0 items-center gap-2 border-b border-pg-ln px-3 py-1.5 text-[12px] text-pg-mu">
+                    <span class="min-w-0 flex-1 truncate">
+                        <Show when={laneMode()}>{laneHeader()}</Show>
+                    </span>
+                    <div class="flex shrink-0 gap-1" role="group">
+                        <For
+                            each={
+                                [
+                                    { lane: true, label: "ban.lane.modeLane" },
+                                    { lane: false, label: "ban.lane.modeTeam" },
+                                ] as const
+                            }
+                        >
+                            {(mode) => (
+                                <button
+                                    type="button"
+                                    aria-pressed={laneMode() === mode.lane}
+                                    class="rounded-md px-2 py-0.5 hover:text-pg-tx aria-pressed:bg-pg-s1 aria-pressed:text-pg-tx focus-visible:outline-2 focus-visible:outline-pg-ac"
+                                    onClick={() => setBanLaneMode(mode.lane)}
+                                >
+                                    {t(mode.label)}
+                                </button>
+                            )}
+                        </For>
+                    </div>
+                </div>
+            </Show>
+            <Table
+                table={table}
+                onClickRow={ban}
+                rowContextMenu={(row) => (
+                    <ChampionContextMenuContent
+                        championKey={row.original.championKey}
+                        role={mainThreat(row.original).role}
+                    />
+                )}
+                id="ban-table"
+            />
+        </>
     );
 }

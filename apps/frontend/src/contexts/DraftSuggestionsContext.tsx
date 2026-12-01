@@ -4,6 +4,8 @@ import { getBanSuggestions } from "@draftgap/core/src/draft/bans";
 import { useDraftAnalysis } from "./DraftAnalysisContext";
 import { useDataset } from "./DatasetContext";
 import { getVisibleChampionKey, useDraft } from "./DraftContext";
+import { getLaneBanSuggestions } from "@draftgap/core/src/draft/lane-bans";
+import { getLanePool } from "@draftgap/core/src/personal/lane-pool";
 import { useDraftFilters } from "./DraftFiltersContext";
 import { useUser } from "./UserContext";
 import { usePersonal } from "./PersonalContext";
@@ -17,10 +19,19 @@ export function createDraftSuggestionsContext() {
         opponentSuggestionTeamComp,
         analyzeHovers,
     } = useDraftAnalysis();
-    const { selection, allyTeam, opponentTeam, allBans } = useDraft();
+    const {
+        selection,
+        allyTeam,
+        opponentTeam,
+        allBans,
+        ownAllyIndex,
+        ownPickIntent,
+        ownRole,
+        banLaneMode,
+    } = useDraft();
     const { roleFilter } = useDraftFilters();
     const { config } = useUser();
-    const { stats } = usePersonal();
+    const { stats, matches } = usePersonal();
 
     // The draft state does not identify the local player; the selected ally
     // pick slot is the one being suggested for, so its role is used when known.
@@ -65,6 +76,40 @@ export function createDraftSuggestionsContext() {
         );
     });
 
+    // The lane the ban suggestions can be tailored to: the player's own lane
+    // in an ally ban. A role filter set by hand for another lane wins.
+    const banLane = createMemo(() => {
+        if (selection.type !== "ban" || selection.team !== "ally") {
+            return undefined;
+        }
+        const index = ownAllyIndex();
+        const role =
+            (index === undefined ? undefined : allyTeam[index]?.role) ??
+            ownRole();
+        if (role === undefined) return undefined;
+        if (roleFilter() !== undefined && roleFilter() !== role) {
+            return undefined;
+        }
+
+        const intent = ownPickIntent();
+        if (intent) {
+            return {
+                role,
+                source: "intent" as const,
+                champions: [{ championKey: intent, weight: 1 }],
+            };
+        }
+        const pool = getLanePool(matches(), role);
+        return {
+            role,
+            source: pool.length > 0 ? ("pool" as const) : ("none" as const),
+            champions: pool.map((p) => ({
+                championKey: p.championKey,
+                weight: p.weight,
+            })),
+        };
+    });
+
     const banSuggestions = createMemo(() => {
         if (!isLoaded() || selection.type !== "ban" || !selection.team) {
             return [];
@@ -74,6 +119,17 @@ export function createDraftSuggestionsContext() {
         for (const pick of [...allyTeam, ...opponentTeam]) {
             const key = getVisibleChampionKey(pick, analyzeHovers());
             if (key) unavailable.add(key);
+        }
+
+        const lane = banLane();
+        if (lane && banLaneMode()) {
+            return getLaneBanSuggestions(
+                dataset()!,
+                opponentSuggestions(),
+                lane.role,
+                lane.champions,
+                unavailable,
+            );
         }
 
         return getBanSuggestions(
@@ -86,7 +142,7 @@ export function createDraftSuggestionsContext() {
         );
     });
 
-    return { allySuggestions, opponentSuggestions, banSuggestions };
+    return { allySuggestions, opponentSuggestions, banSuggestions, banLane };
 }
 
 export const DraftSuggestionsContext =

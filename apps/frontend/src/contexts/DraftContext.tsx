@@ -67,6 +67,13 @@ export function createDraftContext() {
     ]);
 
     const [ownAllyIndex, setOwnAllyIndex] = createSignal<number>();
+    // What the local player has marked in the client, kept apart from the
+    // draft slots: their own hover is deliberately not shown there.
+    const [ownPickIntent, setOwnPickIntent] = createSignal<string>();
+    // The lane the client assigned to the local player.
+    const [ownRole, setOwnRole] = createSignal<Role>();
+    // Ban suggestions for the own lane (true) or the whole team (false).
+    const [banLaneMode, setBanLaneMode] = createSignal(true);
 
     const [bans, setBans] = createStore<Record<Team, (string | undefined)[]>>({
         ally: toTeamBans(),
@@ -313,6 +320,9 @@ export function createDraftContext() {
 
     const resetAll = () => {
         batch(() => {
+            setOwnPickIntent(undefined);
+            setOwnRole(undefined);
+            setBanLaneMode(true);
             resetTeam("ally");
             resetTeam("opponent");
         });
@@ -373,6 +383,12 @@ export function createDraftContext() {
         opponentTeam,
         ownAllyIndex,
         setOwnAllyIndex,
+        ownPickIntent,
+        setOwnPickIntent,
+        ownRole,
+        setOwnRole,
+        banLaneMode,
+        setBanLaneMode,
         bans,
         allBans,
         banChampion,
