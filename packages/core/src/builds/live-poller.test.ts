@@ -96,3 +96,62 @@ describe("startLivePoller", () => {
         expect(t.timers.size).toBe(0);
     });
 });
+
+describe("failures outside the request", () => {
+    const fakeTimers = () => {
+        const timers: (() => void)[] = [];
+        return {
+            timers,
+            setTimer: (callback: () => void) => {
+                timers.push(callback);
+                return timers.length;
+            },
+            clearTimer: () => {},
+        };
+    };
+
+    test("a fetch that throws synchronously delivers null and keeps polling", async () => {
+        const { timers, setTimer, clearTimer } = fakeTimers();
+        const received: unknown[] = [];
+        startLivePoller<number>({
+            fetch: () => {
+                throw new Error("boom");
+            },
+            onData: (data) => received.push(data),
+            intervalMs: 10_000,
+            setTimer,
+            clearTimer,
+        });
+        await new Promise((r) => setTimeout(r, 0));
+        expect(received).toEqual([null]);
+        expect(timers).toHaveLength(1);
+    });
+
+    test("an onData that throws is reported, never unhandled, and polling goes on", async () => {
+        const { timers, setTimer, clearTimer } = fakeTimers();
+        const unhandled: unknown[] = [];
+        const onUnhandled = (reason: unknown) => unhandled.push(reason);
+        process.on("unhandledRejection", onUnhandled);
+        const errors: unknown[] = [];
+        const originalError = console.error;
+        console.error = (...args: unknown[]) => errors.push(args);
+        try {
+            startLivePoller<number>({
+                fetch: () => Promise.resolve(1),
+                onData: () => {
+                    throw new Error("render failed");
+                },
+                intervalMs: 10_000,
+                setTimer,
+                clearTimer,
+            });
+            await new Promise((r) => setTimeout(r, 10));
+            expect(unhandled).toEqual([]);
+            expect(errors).toHaveLength(1);
+            expect(timers).toHaveLength(1);
+        } finally {
+            console.error = originalError;
+            process.off("unhandledRejection", onUnhandled);
+        }
+    });
+});

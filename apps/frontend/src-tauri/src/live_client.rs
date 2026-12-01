@@ -257,8 +257,15 @@ mod tests {
     }
 
     /// Serves one connection with `handler`, returns the URL.
+    // Held while a test takes an ephemeral port, so a server started by a
+    // parallel test cannot be given the port the closed-port test released.
+    static PORT_LOCK: Mutex<()> = Mutex::new(());
+
     fn serve(handler: impl FnOnce(TcpStream) + Send + 'static) -> String {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let listener = {
+            let _port = PORT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            TcpListener::bind("127.0.0.1:0").unwrap()
+        };
         let url = format!("http://{}/x", listener.local_addr().unwrap());
         std::thread::spawn(move || {
             if let Ok((mut stream, _)) = listener.accept() {
@@ -286,6 +293,7 @@ mod tests {
 
     #[test]
     fn fetch_closed_port_is_unreachable() {
+        let _port = PORT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/x", listener.local_addr().unwrap());
         drop(listener);
