@@ -4,23 +4,18 @@ import { championSortName } from "../../../utils/i18n";
 import {
     CellContext,
     ColumnDef,
+    Row,
     createSolidTable,
     getCoreRowModel,
     getSortedRowModel,
     SortingState,
 } from "@tanstack/solid-table";
 import { createSignal, JSX, Show } from "solid-js";
-import { Role } from "@draftgap/core/src/models/Role";
 import { Team } from "@draftgap/core/src/models/Team";
-import {
-    AnalyzeChampionResult,
-    AnalyzeMatchupResult,
-} from "@draftgap/core/src/draft/analysis";
-import ChampionCell from "../../common/ChampionCell";
-import { RatingText } from "../../common/RatingText";
-import { RoleCell } from "../../common/RoleCell";
+import { AnalyzeMatchupResult } from "@draftgap/core/src/draft/analysis";
 import { Table } from "../../common/Table";
-import { WinnerCell } from "../../common/WinnerCell";
+import { ProChampion } from "./ProChampion";
+import { WinrateText } from "./analysisFormat";
 import { useDraftAnalysis } from "../../../contexts/DraftAnalysisContext";
 import { useDataset } from "../../../contexts/DatasetContext";
 import { Dialog } from "../../common/Dialog";
@@ -49,61 +44,58 @@ export function MatchupResultTable(
         rating: number;
     }>();
 
+    const clickChampion =
+        (team: Team) =>
+        // eslint-disable-next-line solid/reactivity
+        (e: MouseEvent, info: CellContext<AnalyzeMatchupResult, unknown>) => {
+            e.stopPropagation();
+            props.onClickChampion?.(team, info.getValue<string>());
+        };
+
+    const sortByName = (
+        a: Row<AnalyzeMatchupResult>,
+        b: Row<AnalyzeMatchupResult>,
+        id: string,
+    ) =>
+        championSortName(
+            dataset()!.championData[a.getValue<string>(id)],
+            dataset()!.championData[b.getValue<string>(id)],
+            config,
+        );
+
+    const clickable = "h-10 cursor-pointer hover:bg-pg-s2";
+
     const columns: ColumnDef<AnalyzeMatchupResult>[] = [
-        {
-            id: "Role",
-            header: () => t("draft.col.role"),
-            accessorFn: (result) => result.roleA,
-            cell: (info) => <RoleCell role={info.getValue<Role>()} />,
-            meta: {
-                headerClass: "w-1",
-                footerClass: "w-1",
-            },
-            sortDescFirst: false,
-        },
         {
             id: "Ally",
             header: () => t("col.ally"),
             accessorFn: (result) => result.championKeyA,
             cell: (info) => (
-                <ChampionCell
+                <ProChampion
                     championKey={info.getValue<string>()}
-                    nameMaxLength={props.truncateChampionNames ? 6 : undefined}
+                    role={info.row.original.roleA}
                 />
             ),
             meta: {
-                headerClass: "w-1",
-                footerClass: "w-1",
-                onClickCell: (
-                    e: MouseEvent,
-                    info: CellContext<AnalyzeChampionResult, unknown>,
-                ) => {
-                    e.stopPropagation();
-                    props.onClickChampion?.("ally", info.getValue<string>());
-                },
+                align: "left",
+                cellClass: clickable,
+                onClickCell: clickChampion("ally"),
             },
-            sortingFn: (a, b, id) =>
-                championSortName(
-                    dataset()!.championData[a.getValue<string>(id)],
-                    dataset()!.championData[b.getValue<string>(id)],
-                    config,
-                ),
+            sortingFn: sortByName,
         },
         {
             id: "Winrate",
             header: () => t("draft.col.winrate"),
             accessorFn: (result) => result.rating,
-
             cell: (info) => (
-                <RatingText
+                <WinrateText
                     rating={info.getValue<number>()}
                     games={info.row.original.games}
                 />
             ),
-            footer: () => <RatingText rating={allyRating() ?? 0} />,
             meta: {
-                headerClass: "w-1",
-                footerClass: "w-1",
+                align: "right",
+                cellClass: clickable,
                 onClickCell: (
                     e: MouseEvent,
                     info: CellContext<AnalyzeMatchupResult, unknown>,
@@ -115,54 +107,36 @@ export function MatchupResultTable(
             },
         },
         {
-            header: () => (
-                <div class="text-center w-full">{t("col.winner")}</div>
-            ),
             id: "winner",
+            header: () => t("col.winner"),
             accessorFn: (result) => result.rating > 0,
-            cell: (info) => <WinnerCell winner={info.getValue<boolean>()} />,
-            footer: () => (
-                <WinnerCell winner={allyRating() > opponentRating()} />
+            cell: (info) => (
+                <span
+                    class={
+                        info.getValue<boolean>() ? "text-pg-ac" : "text-pg-neg"
+                    }
+                    aria-hidden="true"
+                >
+                    {info.getValue<boolean>() ? "←" : "→"}
+                </span>
             ),
-        },
-        {
-            id: "opponent-role",
-            header: () => t("draft.col.role"),
-            accessorFn: (result) => result.roleB,
-            cell: (info) => <RoleCell role={info.getValue<Role>()} />,
-            meta: {
-                headerClass: "w-1",
-                footerClass: "w-1",
-            },
-            sortDescFirst: false,
+            meta: { align: "right", cellClass: "h-10 text-center" },
         },
         {
             id: "Opponent",
             header: () => t("col.opponent"),
             accessorFn: (result) => result.championKeyB,
             cell: (info) => (
-                <ChampionCell
+                <ProChampion
                     championKey={info.getValue<string>()}
-                    nameMaxLength={props.truncateChampionNames ? 6 : undefined}
+                    role={info.row.original.roleB}
                 />
             ),
-            sortingFn: (a, b, id) =>
-                championSortName(
-                    dataset()!.championData[a.getValue<string>(id)],
-                    dataset()!.championData[b.getValue<string>(id)],
-                    config,
-                ),
+            sortingFn: sortByName,
             meta: {
-                onClickCell: (
-                    e: MouseEvent,
-                    info: CellContext<AnalyzeChampionResult, unknown>,
-                ) => {
-                    e.stopPropagation();
-                    props.onClickChampion?.(
-                        "opponent",
-                        info.getValue<string>(),
-                    );
-                },
+                align: "left",
+                cellClass: clickable,
+                onClickCell: clickChampion("opponent"),
             },
         },
         {
@@ -170,13 +144,14 @@ export function MatchupResultTable(
             header: () => t("draft.col.winrate"),
             accessorFn: (result) => -result.rating,
             cell: (info) => (
-                <RatingText
+                <WinrateText
                     rating={info.getValue<number>()}
                     games={info.row.original.games}
                 />
             ),
-            footer: () => <RatingText rating={opponentRating()} />,
             meta: {
+                align: "right",
+                cellClass: clickable,
                 onClickCell: (
                     e: MouseEvent,
                     info: CellContext<AnalyzeMatchupResult, unknown>,
@@ -192,13 +167,6 @@ export function MatchupResultTable(
             },
         },
     ];
-
-    const allyRating = () =>
-        table
-            .getRowModel()
-            .rows.map((r) => r.original.rating)
-            .reduce((a, b) => a + b, 0);
-    const opponentRating = () => -allyRating();
 
     const [sorting, setSorting] = createSignal<SortingState>([]);
     const table = createSolidTable({
@@ -231,7 +199,7 @@ export function MatchupResultTable(
 
     return (
         <>
-            <Table table={table} {...props} />
+            <Table table={table} variant="pro" {...props} />
             <Show when={chosenResult() !== undefined}>
                 <Dialog
                     open={confidenceAnalysisModalIsOpen()}

@@ -76,64 +76,6 @@ export const SummaryCard = (
     );
 };
 
-export const DraftSummaryCards = (
-    props: { team: Team } & JSX.HTMLAttributes<HTMLDivElement>,
-) => {
-    const { allyDraftAnalysis, opponentDraftAnalysis } = useDraftAnalysis();
-    const { t, teamName } = useI18n();
-
-    const draftResult = () =>
-        props.team === "ally" ? allyDraftAnalysis()! : opponentDraftAnalysis()!;
-
-    const teamParams = () => ({
-        team: teamName(props.team),
-        teamLower: teamName(props.team).toLowerCase(),
-    });
-
-    return (
-        <div
-            {...props}
-            class={cn(
-                "grid divide-neutral-700 overflow-hidden rounded-lg bg-primary grid-cols-2 md:grid-cols-4 md:divide-x",
-                props.class,
-            )}
-        >
-            <SummaryCard
-                team={props.team}
-                icon={user}
-                title={t("card.champions")}
-                rating={draftResult().allyChampionRating.totalRating}
-                href="#champions-result"
-                tooltip={<>{t("card.teamChampions.tip", teamParams())}</>}
-            />
-            <SummaryCard
-                team={props.team}
-                icon={arrowsRightLeft}
-                title={t("card.matchups")}
-                rating={draftResult().matchupRating.totalRating}
-                href="#matchup-result"
-                tooltip={<>{t("card.teamMatchups.tip", teamParams())}</>}
-            />
-            <SummaryCard
-                team={props.team}
-                icon={users}
-                title={t("card.duos")}
-                rating={draftResult().allyDuoRating.totalRating}
-                href="#duo-result"
-                tooltip={<>{t("card.teamDuos.tip", teamParams())}</>}
-            />
-            <SummaryCard
-                team={props.team}
-                icon={presentationChartLine}
-                title={t("card.winrate")}
-                rating={draftResult().totalRating}
-                href="#total-result"
-                tooltip={<>{t("card.teamTotal.tip", teamParams())}</>}
-            />
-        </div>
-    );
-};
-
 type ChampionSummaryCardProps = {
     championKey: string;
     team: Team;

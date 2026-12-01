@@ -1,7 +1,6 @@
 import { For, JSX, Show, createMemo } from "solid-js";
 import { Icon } from "solid-heroicons";
 import { star } from "solid-heroicons/solid";
-import { arrowLeft } from "solid-heroicons/solid-mini";
 import { useDraft } from "../../contexts/DraftContext";
 import { useDraftFilters } from "../../contexts/DraftFiltersContext";
 import { useDraftView } from "../../contexts/DraftViewContext";
@@ -27,7 +26,7 @@ import { AnalyzeHoverToggle } from "./AnalyzeHoverToggle";
 import { CompositionPanel } from "./CompositionPanel";
 import { LanePanel } from "./LanePanel";
 import { MatchupChatPanel } from "../match/MatchupChatPanel";
-import { ProButton, ProPanel, ProPanelHead, Seg } from "../common/Pro";
+import { ProPanel, ProPanelHead, Seg } from "../common/Pro";
 
 const FORM_GAMES = 10;
 
@@ -233,9 +232,8 @@ function OptionsPanel(props: { class?: string }) {
 }
 
 export function SelectionScreen() {
-    const { currentDraftView, setCurrentDraftView } = useDraftView();
+    const { currentDraftView } = useDraftView();
     const { isDesktop } = useMedia();
-    const { t } = useI18n();
 
     return (
         <div class="flex min-h-0 flex-1 flex-col">
@@ -260,26 +258,8 @@ export function SelectionScreen() {
                     </div>
                 }
             >
-                <div class="flex min-h-0 flex-1 flex-col p-4">
-                    <ProPanel class="flex-1">
-                        <ProPanelHead
-                            title={t("app.tab.analysis")}
-                            aside={
-                                <ProButton
-                                    size="sm"
-                                    onClick={() =>
-                                        setCurrentDraftView({ type: "draft" })
-                                    }
-                                >
-                                    <Icon path={arrowLeft} class="size-3.5" />
-                                    {t("pro.analysis.back")}
-                                </ProButton>
-                            }
-                        />
-                        <div class="min-h-0 flex-1 overflow-y-auto bg-pg-bg px-4 py-5 xl:px-8">
-                            <AnalysisView />
-                        </div>
-                    </ProPanel>
+                <div class="min-h-0 flex-1 overflow-y-auto p-4">
+                    <AnalysisView />
                 </div>
             </Show>
         </div>

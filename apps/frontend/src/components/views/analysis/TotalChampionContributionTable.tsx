@@ -1,15 +1,4 @@
-import { useI18n } from "../../../contexts/I18nContext";
-import { championSortName } from "../../../utils/i18n";
-import {
-    CellContext,
-    ColumnDef,
-    createSolidTable,
-    getCoreRowModel,
-    getSortedRowModel,
-    SortingState,
-} from "@tanstack/solid-table";
-import { Component, createSignal, splitProps } from "solid-js";
-import { JSX } from "solid-js/jsx-runtime";
+import { Component, createMemo, createSignal, For, Show } from "solid-js";
 import { Role } from "@draftgap/core/src/models/Role";
 import { Team } from "@draftgap/core/src/models/Team";
 import {
@@ -17,33 +6,40 @@ import {
     AnalyzeDuoResult,
     AnalyzeMatchupResult,
 } from "@draftgap/core/src/draft/analysis";
-import ChampionCell from "../../common/ChampionCell";
-import { RatingText } from "../../common/RatingText";
-import { RoleCell } from "../../common/RoleCell";
-import { Table } from "../../common/Table";
+import { useI18n } from "../../../contexts/I18nContext";
 import { useUser } from "../../../contexts/UserContext";
 import { useDraftAnalysis } from "../../../contexts/DraftAnalysisContext";
-import { useDataset } from "../../../contexts/DatasetContext";
+import { cn } from "../../../utils/style";
+import { tooltip } from "../../../directives/tooltip";
+import { ProPanel, ProPanelHead } from "../../common/Pro";
+import { Dialog } from "../../common/Dialog";
+import { WinrateDecompositionDialog } from "../../dialogs/WinrateDecompositionDialog";
+import { ProChampion } from "./ProChampion";
+import { deltaClass, ratingToDelta, useAnalysisFormat } from "./analysisFormat";
+// eslint-disable-next-line
+tooltip;
 
 type Props = {
     team: Team;
+    class?: string;
     onClickChampion?: (championKey: string) => void;
-} & JSX.HTMLAttributes<HTMLDivElement>;
+};
 
 type ChampionContribution = {
     role: Role;
     championKey: string;
+    base?: AnalyzeChampionResult;
     baseRating: number;
     duoRating: number;
     matchupRating: number;
     totalRating: number;
 };
 
-export const TotalChampionContributionTable: Component<Props> = (_props) => {
-    const [props, other] = splitProps(_props, ["team", "onClickChampion"]);
+/** One team, champion by champion: base, matchups, duos and total. */
+export const TotalChampionContributionTable: Component<Props> = (props) => {
     const { config } = useUser();
-    const { dataset } = useDataset();
     const { t } = useI18n();
+    const format = useAnalysisFormat();
     const {
         allyTeamComp,
         opponentTeamComp,
@@ -51,210 +47,182 @@ export const TotalChampionContributionTable: Component<Props> = (_props) => {
         opponentDraftAnalysis,
     } = useDraftAnalysis();
 
+    const [dialogOpen, setDialogOpen] = createSignal(false);
+    const [chosen, setChosen] = createSignal<AnalyzeChampionResult>();
+
     const draftResult = () =>
         props.team === "ally" ? allyDraftAnalysis() : opponentDraftAnalysis();
 
-    const columns: ColumnDef<ChampionContribution>[] = [
-        {
-            id: "Role",
-            header: () => t("draft.col.role"),
-            accessorFn: (result) => result.role,
-            cell: (info) => <RoleCell role={info.getValue<Role>()} />,
-            meta: {
-                headerClass: "w-1",
-                footerClass: "w-1",
-            },
-            sortDescFirst: true,
-        },
-        {
-            id: "champion",
-            header: () => t("draft.col.champion"),
-            accessorFn: (result) => result.championKey,
-            cell: (info) => (
-                <ChampionCell
-                    championKey={info.getValue<string>()}
-                    nameMaxLength={6}
-                />
-            ),
-            sortingFn: (a, b, id) =>
-                championSortName(
-                    dataset()!.championData[a.getValue<string>(id)],
-                    dataset()!.championData[b.getValue<string>(id)],
-                    config,
-                ),
-            meta: {
-                onClickCell: (
-                    e: MouseEvent,
-                    info: CellContext<ChampionContribution, unknown>,
-                ) => {
-                    e.stopPropagation();
-                    props.onClickChampion?.(info.getValue<string>());
-                },
-            },
-        },
-        {
-            id: "base",
-            header: () => t("col.base"),
-            accessorFn: (result) => result.baseRating,
-            cell: (info) => <RatingText rating={info.getValue<number>()} />,
-            footer: () => (
-                <RatingText
-                    rating={draftResult()!.allyChampionRating.totalRating}
-                />
-            ),
-            meta: {
-                headerClass: "w-1",
-                footerClass: "w-1",
-            },
-        },
-        {
-            id: "Matchup",
-            header: () => t("col.matchup"),
-            accessorFn: (result) => result.matchupRating,
-            cell: (info) => <RatingText rating={info.getValue<number>()} />,
-            footer: () => (
-                <RatingText rating={draftResult()!.matchupRating.totalRating} />
-            ),
-            meta: {
-                headerClass: "w-1",
-                footerClass: "w-1",
-            },
-        },
-        {
-            id: "Duo",
-            header: () => t("col.duo"),
-            accessorFn: (result) => result.duoRating,
-            cell: (info) => <RatingText rating={info.getValue<number>()} />,
-            footer: () => (
-                <RatingText rating={draftResult()!.allyDuoRating.totalRating} />
-            ),
-            meta: {
-                headerClass: "w-1",
-                footerClass: "w-1",
-            },
-        },
-        {
-            id: "Total",
-            header: () => t("col.total"),
-            accessorFn: (result) => result.totalRating,
-            cell: (info) => <RatingText rating={info.getValue<number>()} />,
-            footer: () => (
-                <RatingText
-                    rating={table
-                        .getRowModel()
-                        .flatRows.map((r) => r.original.totalRating)
-                        .reduce((a, b) => a + b, 0)}
-                />
-            ),
-            meta: {
-                headerClass: "w-1",
-                footerClass: "w-1",
-            },
-        },
-    ];
+    const rows = createMemo((): ChampionContribution[] => {
+        const result = draftResult();
+        if (!result) return [];
 
-    const [sorting, setSorting] = createSignal<SortingState>([]);
-    const table = createSolidTable({
-        get data(): ChampionContribution[] {
-            if (!draftResult()) return [];
+        const comp =
+            props.team === "ally" ? allyTeamComp() : opponentTeamComp();
+        const champions = [...comp.entries()].sort((a, b) => a[0] - b[0]);
 
-            const comp =
-                props.team === "ally" ? allyTeamComp() : opponentTeamComp();
-            const champions = [...comp.entries()]
-                .sort((a, b) => a[0] - b[0])
-                .map((e) => e[1]);
-
-            const roleByChampionKey = new Map<string, Role>();
-            for (const [role, championKey] of comp.entries()) {
-                roleByChampionKey.set(championKey, role);
+        const baseByKey = new Map<string, AnalyzeChampionResult>();
+        for (const r of result.allyChampionRating.championResults) {
+            baseByKey.set(r.championKey, r);
+        }
+        const duosByKey = new Map<string, AnalyzeDuoResult[]>();
+        for (const r of result.allyDuoRating.duoResults) {
+            for (const key of [r.championKeyA, r.championKeyB]) {
+                duosByKey.set(key, [...(duosByKey.get(key) ?? []), r]);
             }
+        }
+        const matchupsByKey = new Map<string, AnalyzeMatchupResult[]>();
+        for (const r of result.matchupRating.matchupResults) {
+            matchupsByKey.set(r.championKeyA, [
+                ...(matchupsByKey.get(r.championKeyA) ?? []),
+                r,
+            ]);
+        }
 
-            const allyChampionResultByChampionKey =
-                draftResult()!.allyChampionRating.championResults.reduce(
-                    (acc, result) => {
-                        acc.set(result.championKey, result);
-                        return acc;
-                    },
-                    new Map<string, AnalyzeChampionResult>(),
-                );
-
-            const allyDuoResultsByChampionKey =
-                draftResult()!.allyDuoRating.duoResults.reduce(
-                    (acc, result) => {
-                        if (!acc.has(result.championKeyA)) {
-                            acc.set(result.championKeyA, []);
-                        }
-                        if (!acc.has(result.championKeyB)) {
-                            acc.set(result.championKeyB, []);
-                        }
-                        acc.get(result.championKeyA)!.push(result);
-                        acc.get(result.championKeyB)!.push(result);
-
-                        return acc;
-                    },
-                    new Map<string, AnalyzeDuoResult[]>(),
-                );
-
-            const allyMatchupResultsByChampionKey =
-                draftResult()!.matchupRating.matchupResults.reduce(
-                    (acc, result) => {
-                        if (!acc.has(result.championKeyA)) {
-                            acc.set(result.championKeyA, []);
-                        }
-                        acc.get(result.championKeyA)!.push(result);
-
-                        return acc;
-                    },
-                    new Map<string, AnalyzeMatchupResult[]>(),
-                );
-
-            const contributions = champions.map((championKey) => {
-                const allyChampionResult =
-                    allyChampionResultByChampionKey.get(championKey);
-                const allyDuoResults =
-                    allyDuoResultsByChampionKey.get(championKey) ?? [];
-                const matchupResults =
-                    allyMatchupResultsByChampionKey.get(championKey) ?? [];
-
-                const baseRating = allyChampionResult?.rating ?? 0;
-                const matchupRating = matchupResults.reduce(
-                    (acc, result) => acc + result.rating,
-                    0,
-                );
-                const duoRating = allyDuoResults.reduce(
-                    (acc, result) => acc + result.rating / 2,
-                    0,
-                );
-
-                const totalRating = baseRating + matchupRating + duoRating;
-
-                return {
-                    championKey,
-                    role: roleByChampionKey.get(championKey)!,
-                    baseRating,
-                    duoRating,
-                    matchupRating,
-                    totalRating,
-                };
-            });
-
-            return contributions;
-        },
-        columns,
-        state: {
-            get sorting() {
-                return sorting();
-            },
-            get columnVisibility() {
-                return {
-                    base: !config.ignoreChampionWinrates,
-                };
-            },
-        },
-        onSortingChange: setSorting,
-        getCoreRowModel: getCoreRowModel(),
-        getSortedRowModel: getSortedRowModel(),
+        return champions.map(([role, championKey]) => {
+            const base = baseByKey.get(championKey);
+            const baseRating = base?.rating ?? 0;
+            const matchupRating = (matchupsByKey.get(championKey) ?? []).reduce(
+                (acc, r) => acc + r.rating,
+                0,
+            );
+            const duoRating = (duosByKey.get(championKey) ?? []).reduce(
+                (acc, r) => acc + r.rating / 2,
+                0,
+            );
+            return {
+                role,
+                championKey,
+                base,
+                baseRating,
+                matchupRating,
+                duoRating,
+                totalRating: baseRating + matchupRating + duoRating,
+            };
+        });
     });
 
-    return <Table table={table} {...other} />;
+    const tip = () => (
+        <>
+            {t("analysis.contrib.intro")}
+            <br />
+            <br />
+            <strong>{t("col.base")}</strong>: {t("analysis.contrib.base")}
+            <br />
+            <strong>{t("col.matchup")}</strong>: {t("analysis.contrib.matchup")}
+            <br />
+            <strong>{t("col.duo")}</strong>: {t("analysis.contrib.duo")}
+            <br />
+            <strong>{t("col.total")}</strong>: {t("analysis.contrib.total")}
+        </>
+    );
+
+    const th = "px-4 py-2 text-right text-[11px] font-medium text-pg-dim";
+    const td = "px-4 py-[9px] text-right tabular-nums";
+    const delta = (rating: number) => (
+        <td class={cn(td, "font-semibold", deltaClass(ratingToDelta(rating)))}>
+            {format.delta(ratingToDelta(rating))}
+        </td>
+    );
+
+    return (
+        <ProPanel class={props.class}>
+            <ProPanelHead
+                title={
+                    <span
+                        // @ts-ignore
+                        use:tooltip={{ content: tip() }}
+                    >
+                        {props.team === "ally"
+                            ? t("pro.analysis.allyByChampion")
+                            : t("pro.analysis.opponentByChampion")}
+                    </span>
+                }
+            />
+            <div class="overflow-x-auto">
+                <table class="w-full border-collapse text-[13px] tabular-nums">
+                    <thead>
+                        <tr class="border-b border-pg-ln">
+                            <th scope="col" class={cn(th, "text-left")}>
+                                {t("draft.col.champion")}
+                            </th>
+                            <Show when={!config.ignoreChampionWinrates}>
+                                <th scope="col" class={th}>
+                                    {t("col.base")}
+                                </th>
+                            </Show>
+                            <th scope="col" class={th}>
+                                {t("pro.analysis.col.matchup")}
+                            </th>
+                            <th scope="col" class={th}>
+                                {t("col.duo")}
+                            </th>
+                            <th scope="col" class={th}>
+                                {t("col.total")}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <For each={rows()}>
+                            {(row) => (
+                                <tr class="border-b border-pg-ln last:border-b-0">
+                                    <td class={cn(td, "text-left")}>
+                                        <button
+                                            type="button"
+                                            class="max-w-full text-left hover:text-pg-ac focus-visible:outline-2 focus-visible:outline-pg-ac"
+                                            onClick={() =>
+                                                props.onClickChampion?.(
+                                                    row.championKey,
+                                                )
+                                            }
+                                        >
+                                            <ProChampion
+                                                championKey={row.championKey}
+                                                role={row.role}
+                                            />
+                                        </button>
+                                    </td>
+                                    <Show when={!config.ignoreChampionWinrates}>
+                                        <td class={td}>
+                                            <button
+                                                type="button"
+                                                disabled={!row.base}
+                                                class="tabular-nums hover:text-pg-ac focus-visible:outline-2 focus-visible:outline-pg-ac"
+                                                onClick={() => {
+                                                    setChosen(row.base);
+                                                    setDialogOpen(true);
+                                                }}
+                                            >
+                                                {format.points(row.baseRating)}
+                                            </button>
+                                        </td>
+                                    </Show>
+                                    {delta(row.matchupRating)}
+                                    {delta(row.duoRating)}
+                                    <td class={td}>
+                                        {format.points(row.totalRating)}
+                                    </td>
+                                </tr>
+                            )}
+                        </For>
+                    </tbody>
+                </table>
+                <Show when={rows().length === 0}>
+                    <p class="px-4 py-6 text-center text-pg-mu">
+                        {t("pro.analysis.empty")}
+                    </p>
+                </Show>
+            </div>
+            <Show when={props.team === "opponent"}>
+                <p class="m-0 px-4 pb-3 pt-2 text-xs text-pg-dim">
+                    {t("pro.analysis.note")}
+                </p>
+            </Show>
+            <Show when={chosen() !== undefined}>
+                <Dialog open={dialogOpen()} onOpenChange={setDialogOpen}>
+                    <WinrateDecompositionDialog data={chosen()!} />
+                </Dialog>
+            </Show>
+        </ProPanel>
+    );
 };

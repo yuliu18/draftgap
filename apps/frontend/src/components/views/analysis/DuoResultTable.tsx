@@ -10,12 +10,10 @@ import {
     SortingState,
 } from "@tanstack/solid-table";
 import { createSignal, JSX, Show } from "solid-js";
-import { Role } from "@draftgap/core/src/models/Role";
 import { Team } from "@draftgap/core/src/models/Team";
 import { AnalyzeDuoResult } from "@draftgap/core/src/draft/analysis";
-import ChampionCell from "../../common/ChampionCell";
-import { RatingText } from "../../common/RatingText";
-import { RoleCell } from "../../common/RoleCell";
+import { ProChampion } from "./ProChampion";
+import { WinrateText } from "./analysisFormat";
 import { Table } from "../../common/Table";
 import { useDraftAnalysis } from "../../../contexts/DraftAnalysisContext";
 import { useDataset } from "../../../contexts/DatasetContext";
@@ -48,97 +46,56 @@ export function DuoResultTable(
     const draftAnalysis = () =>
         props.team === "ally" ? allyDraftAnalysis() : opponentDraftAnalysis();
 
+    const champion = (id: "A" | "B"): ColumnDef<AnalyzeDuoResult> => ({
+        id: `champion${id}`,
+        header: () => t("draft.col.champion"),
+        accessorFn: (result) =>
+            id === "A" ? result.championKeyA : result.championKeyB,
+        cell: (info) => (
+            <ProChampion
+                championKey={info.getValue<string>()}
+                role={
+                    id === "A"
+                        ? info.row.original.roleA
+                        : info.row.original.roleB
+                }
+            />
+        ),
+        meta: {
+            align: "left",
+            cellClass: "h-10 cursor-pointer hover:bg-pg-s2",
+            onClickCell: (
+                e: MouseEvent,
+                info: CellContext<AnalyzeDuoResult, unknown>,
+            ) => {
+                e.stopPropagation();
+                props.onClickChampion?.(info.getValue<string>());
+            },
+        },
+        sortingFn: (a, b, columnId) =>
+            championSortName(
+                dataset()!.championData[a.getValue<string>(columnId)],
+                dataset()!.championData[b.getValue<string>(columnId)],
+                config,
+            ),
+    });
+
     const columns: ColumnDef<AnalyzeDuoResult>[] = [
-        {
-            id: "roleA",
-            header: () => t("draft.col.role"),
-            accessorFn: (result) => result.roleA,
-            cell: (info) => <RoleCell role={info.getValue<Role>()} />,
-            meta: {
-                headerClass: "w-1",
-                footerClass: "w-1",
-            },
-            sortDescFirst: false,
-        },
-        {
-            id: "championA",
-            header: () => t("draft.col.champion"),
-            accessorFn: (result) => result.championKeyA,
-            cell: (info) => (
-                <ChampionCell
-                    championKey={info.getValue<string>()}
-                    nameMaxLength={6}
-                />
-            ),
-            meta: {
-                headerClass: "w-1",
-                footerClass: "w-1",
-                onClickCell: (
-                    e: MouseEvent,
-                    info: CellContext<AnalyzeDuoResult, unknown>,
-                ) => {
-                    e.stopPropagation();
-                    props.onClickChampion?.(info.getValue<string>());
-                },
-            },
-            sortingFn: (a, b, id) =>
-                championSortName(
-                    dataset()!.championData[a.getValue<string>(id)],
-                    dataset()!.championData[b.getValue<string>(id)],
-                    config,
-                ),
-        },
-        {
-            id: "roleB",
-            header: () => t("draft.col.role"),
-            accessorFn: (result) => result.roleB,
-            cell: (info) => <RoleCell role={info.getValue<Role>()} />,
-            meta: {
-                headerClass: "w-1",
-                footerClass: "w-1",
-            },
-            sortDescFirst: false,
-        },
-        {
-            id: "championB",
-            header: () => t("draft.col.champion"),
-            accessorFn: (result) => result.championKeyB,
-            cell: (info) => (
-                <ChampionCell
-                    championKey={info.getValue<string>()}
-                    nameMaxLength={6}
-                />
-            ),
-            meta: {
-                onClickCell: (
-                    e: MouseEvent,
-                    info: CellContext<AnalyzeDuoResult, unknown>,
-                ) => {
-                    e.stopPropagation();
-                    props.onClickChampion?.(info.getValue<string>());
-                },
-            },
-            sortingFn: (a, b, id) =>
-                championSortName(
-                    dataset()!.championData[a.getValue<string>(id)],
-                    dataset()!.championData[b.getValue<string>(id)],
-                    config,
-                ),
-        },
+        champion("A"),
+        champion("B"),
         {
             id: "Winrate",
             header: () => t("draft.col.winrate"),
             accessorFn: (duo) => duo.rating,
             cell: (info) => (
-                <RatingText
+                <WinrateText
                     rating={info.getValue<number>()}
                     games={info.row.original.games}
                 />
             ),
-            footer: () => <RatingText rating={rating() ?? 0} />,
             meta: {
-                headerClass: "w-1",
-                footerClass: "w-1",
+                align: "right",
+                cellClass: "h-10 cursor-pointer hover:bg-pg-s2",
                 onClickCell: (
                     e: MouseEvent,
                     info: CellContext<AnalyzeDuoResult, unknown>,
@@ -150,13 +107,6 @@ export function DuoResultTable(
             },
         },
     ];
-
-    const rating = () =>
-        table
-            .getRowModel()
-            .rows.map((r) => r.original.rating)
-            // eslint-disable-next-line solid/reactivity
-            .reduce((a, b) => a + b / (props.halfDuoRating ? 2 : 1), 0);
 
     const [sorting, setSorting] = createSignal<SortingState>([]);
     const table = createSolidTable({
@@ -185,7 +135,7 @@ export function DuoResultTable(
 
     return (
         <>
-            <Table table={table} {...props} />
+            <Table table={table} variant="pro" {...props} />
             <Show when={chosenResult() !== undefined}>
                 <Dialog
                     open={confidenceAnalysisModalIsOpen()}
