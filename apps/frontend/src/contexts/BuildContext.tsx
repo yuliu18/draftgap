@@ -27,6 +27,7 @@ import {
     LiveItemProfiles,
     mapLiveItemProfiles,
     parseLiveGame,
+    sameLiveChampion,
 } from "@draftgap/core/src/builds/live-enemy-items";
 import { getTeamDamageDistribution } from "@draftgap/core/src/damage-distribution/damage-distribution";
 import { getPickedChampionKey, useDraft } from "./DraftContext";
@@ -362,7 +363,7 @@ export function createBuildContext() {
         };
     });
 
-    const [liveProfiles] = createResource(
+    const [liveProfiles, { refetch: refetchLiveProfiles }] = createResource(
         () => {
             const version = dataset()?.version;
             return version ? ([version, championKey()] as const) : undefined;
@@ -392,7 +393,19 @@ export function createBuildContext() {
                 getLiveGame()
                     .catch(() => null)
                     .then((game) => {
-                        if (active) setLiveGame(game ?? undefined);
+                        if (!active) return;
+                        setLiveGame(game ?? undefined);
+                        // A failed item.json download leaves no profiles;
+                        // ask again while a game is running.
+                        const profiles = liveProfiles.latest;
+                        if (
+                            game &&
+                            liveProfiles.state === "ready" &&
+                            profiles &&
+                            Object.keys(profiles).length === 0
+                        ) {
+                            void refetchLiveProfiles();
+                        }
                     })
                     .finally(() => {
                         if (active) timer = setTimeout(poll, LIVE_POLL_MS);
@@ -421,7 +434,8 @@ export function createBuildContext() {
         if (!data || key === undefined || !partial || !profiles || !game) {
             return [];
         }
-        if (data.championData[key]?.id !== game.self.championId) return [];
+        if (!sameLiveChampion(data.championData[key]?.id, game.self.championId))
+            return [];
         return liveSituationalOptions(
             liveEnemySignals(game, profiles),
             partial.items.statsByOrder,

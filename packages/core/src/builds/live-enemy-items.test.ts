@@ -5,6 +5,7 @@ import {
     liveSituationalOptions,
     mapLiveItemProfiles,
     parseLiveGame,
+    sameLiveChampion,
     type LiveItemProfiles,
 } from "./live-enemy-items";
 
@@ -311,5 +312,43 @@ describe("liveSituationalOptions", () => {
                 boots: [],
             }),
         ).toEqual([]);
+    });
+});
+
+describe("sameLiveChampion", () => {
+    test("matches Data Dragon ids regardless of letter case", () => {
+        expect(sameLiveChampion("Fiddlesticks", "FiddleSticks")).toBe(true);
+        expect(sameLiveChampion("MonkeyKing", "MonkeyKing")).toBe(true);
+        expect(sameLiveChampion("Jinx", "Jayce")).toBe(false);
+        expect(sameLiveChampion(undefined, "Jinx")).toBe(false);
+    });
+});
+
+describe("magic damage", () => {
+    test("magic damage from items over the threshold offers magic resist", () => {
+        // 95 + 70 = 165 magic, 0 physical.
+        const signals = liveEnemySignals(game([[3135], [4633]]), profiles);
+        expect(signals[0]).toEqual({
+            kind: "magicDamage",
+            amount: 165,
+            championIds: ["Enemy0", "Enemy1"],
+        });
+        const options = liveSituationalOptions(
+            signals,
+            [
+                {
+                    "3065": { wins: 30, games: 50 },
+                    "3075": { wins: 60, games: 100 },
+                },
+            ],
+            1000,
+            profiles,
+            { owned: [], boots: [] },
+        );
+        expect(options[0]).toMatchObject({
+            signal: { kind: "magicDamage" },
+            choice: { value: 3065 },
+        });
+        expect(options.map((o) => o.choice.value)).not.toContain(3075);
     });
 });

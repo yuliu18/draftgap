@@ -135,6 +135,20 @@ export function parseLiveGame(json: unknown): LiveGame | undefined {
     };
 }
 
+/**
+ * Whether a Data Dragon champion id is the Live Client champion. The game's
+ * internal name can differ in letter case (e.g. "FiddleSticks").
+ */
+export function sameLiveChampion(
+    dataDragonId: string | undefined,
+    liveChampionId: string,
+) {
+    return (
+        dataDragonId !== undefined &&
+        dataDragonId.toLowerCase() === liveChampionId.toLowerCase()
+    );
+}
+
 /** What the enemy team's items call for, in a fixed order. */
 export function liveEnemySignals(
     game: LiveGame,
