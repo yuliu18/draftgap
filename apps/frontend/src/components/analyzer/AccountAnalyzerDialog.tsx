@@ -27,15 +27,17 @@ import { ChampionLabel } from "../common/ChampionLabel";
 import { usePersonal } from "../../contexts/PersonalContext";
 import { useDataset } from "../../contexts/DatasetContext";
 import { useI18n } from "../../contexts/I18nContext";
-import { formatPercentage } from "../../utils/rating";
+import { useUser } from "../../contexts/UserContext";
+import {
+    formatTrendNumber,
+    formatTrendValue,
+    trendSeries,
+} from "@draftgap/core/src/personal/trend-series";
+import { TrendSparkline } from "./TrendSparkline";
 import { lolalyticsTier } from "@draftgap/core/src/builds/lolalytics-page";
 import { fetchChampionBaseline } from "../../api/lolalytics-api";
 import { getOwnRankTiers } from "../../api/own-rank-api";
 
-const pct = (v?: number) =>
-    v === undefined ? "-" : `${formatPercentage(v, 1)}%`;
-const num = (m: Metric | undefined, decimals = 1) =>
-    m === undefined ? "-" : m.value.toFixed(decimals);
 const minutes = (m: Metric | undefined) =>
     m === undefined ? "-" : `${Math.round(m.value / 60)} min`;
 
@@ -66,6 +68,13 @@ export function AccountAnalyzerContent(props: { scroll?: boolean }) {
     const { matches } = usePersonal();
     const { dataset } = useDataset();
     const { t, roleName } = useI18n();
+    const { config } = useUser();
+    // Numbers follow the UI language: decimal comma in Spanish.
+    const pct = (v?: number) => formatTrendValue("winrate", v, config.language);
+    const num = (m: Metric | undefined, decimals = 1) =>
+        m === undefined
+            ? "-"
+            : formatTrendNumber(m.value, decimals, config.language);
 
     const [queue, setQueue] = createSignal<PersonalQueueFilter>("all");
     const filtered = createMemo(() =>
@@ -186,20 +195,12 @@ export function AccountAnalyzerContent(props: { scroll?: boolean }) {
             : "-";
 
     const directionLabel = (d: TrendDirection) => t(`analyzer.trend.${d}`);
-    const trendRows: [string, TrendKey, (m: PickMetrics) => string][] = [
-        ["analyzer.metric.winrate", "winrate", (m) => pct(m.winrate)],
-        ["analyzer.metric.kda", "kda", kda],
-        ["analyzer.metric.cs", "csPerMin", (m) => num(m.csPerMin)],
-        [
-            "analyzer.metric.damage",
-            "damagePerMin",
-            (m) => num(m.damagePerMin, 0),
-        ],
-        [
-            "analyzer.metric.vision",
-            "visionPerMin",
-            (m) => num(m.visionPerMin, 2),
-        ],
+    const trendRows: [string, TrendKey][] = [
+        ["analyzer.metric.winrate", "winrate"],
+        ["analyzer.metric.kda", "kda"],
+        ["analyzer.metric.cs", "csPerMin"],
+        ["analyzer.metric.damage", "damagePerMin"],
+        ["analyzer.metric.vision", "visionPerMin"],
     ];
 
     const formRow = (label: string, m: PickMetrics) => (
@@ -364,9 +365,10 @@ export function AccountAnalyzerContent(props: { scroll?: boolean }) {
                                                         {c().delta > 0
                                                             ? "+"
                                                             : ""}
-                                                        {formatPercentage(
-                                                            c().delta,
+                                                        {formatTrendNumber(
+                                                            c().delta * 100,
                                                             1,
+                                                            config.language,
                                                         )}
                                                         {" ("}
                                                         {pct(
@@ -442,38 +444,51 @@ export function AccountAnalyzerContent(props: { scroll?: boolean }) {
                     <thead class="text-[11px] font-medium text-pg-dim">
                         <tr>
                             <th class="px-2 py-1 text-left font-normal" />
-                            <For each={analysis().trends.buckets}>
-                                {(bucket, i) => (
-                                    <Th>
-                                        {t("analyzer.trend.block")} {i() + 1}{" "}
-                                        <span class="text-xs">
-                                            ({bucket.games})
-                                        </span>
-                                    </Th>
-                                )}
-                            </For>
+                            <th class="px-2 py-1 text-left font-normal" />
+                            <Th>{t("analyzer.trend.last")}</Th>
                             <Th>{t("analyzer.trend.direction")}</Th>
                         </tr>
                     </thead>
                     <tbody>
                         <For each={trendRows}>
-                            {([label, key, format]) => (
-                                <tr class="border-t border-pg-ln">
-                                    <td class="px-2 py-1">{t(label as any)}</td>
-                                    <For each={analysis().trends.buckets}>
-                                        {(bucket) => (
-                                            <td class="px-2 py-1 text-right">
-                                                {format(bucket)}
-                                            </td>
-                                        )}
-                                    </For>
-                                    <td class="px-2 py-1 text-right">
-                                        {directionLabel(
-                                            analysis().trends.direction[key],
-                                        )}
-                                    </td>
-                                </tr>
-                            )}
+                            {([label, key]) => {
+                                const series = () =>
+                                    trendSeries(analysis().trends.buckets, key);
+                                const title = () =>
+                                    series()
+                                        .values.map(
+                                            (v, i) =>
+                                                `${t("analyzer.trend.block")} ${i + 1}: ${formatTrendValue(key, v, config.language)}`,
+                                        )
+                                        .join("\n");
+                                return (
+                                    <tr class="border-t border-pg-ln">
+                                        <td class="whitespace-nowrap px-2 py-1">
+                                            {t(label as any)}
+                                        </td>
+                                        <td class="w-full min-w-24 px-2 py-1">
+                                            <TrendSparkline
+                                                values={series().values}
+                                                title={title()}
+                                            />
+                                        </td>
+                                        <td class="whitespace-nowrap px-2 py-1 text-right">
+                                            {formatTrendValue(
+                                                key,
+                                                series().last,
+                                                config.language,
+                                            )}
+                                        </td>
+                                        <td class="whitespace-nowrap px-2 py-1 text-right">
+                                            {directionLabel(
+                                                analysis().trends.direction[
+                                                    key
+                                                ],
+                                            )}
+                                        </td>
+                                    </tr>
+                                );
+                            }}
                         </For>
                     </tbody>
                 </table>

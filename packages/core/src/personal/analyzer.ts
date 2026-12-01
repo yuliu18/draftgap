@@ -227,7 +227,7 @@ const TREND_KEYS: TrendKey[] = [
     "visionPerMin",
 ];
 
-function trendValue(bucket: PickMetrics, key: TrendKey) {
+export function trendValue(bucket: PickMetrics, key: TrendKey) {
     return key === "winrate" ? bucket.winrate : bucket[key]?.value;
 }
 
