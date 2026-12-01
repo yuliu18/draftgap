@@ -29,6 +29,7 @@ import { getPickedChampionKey, useDraft } from "./DraftContext";
 import { useMedia } from "../hooks/useMedia";
 import { useUser } from "./UserContext";
 import { LolalyticsRole } from "../../../dataset/src/lolalytics/roles";
+import { champSelectPickSelection } from "@draftgap/core/src/draft/champ-select-selection";
 
 const createChampSelectSession = (): LolChampSelectChampSelectSession => ({
     actions: [],
@@ -135,6 +136,8 @@ export const createLolClientContext = () => {
         });
 
     let lastSelectedBanActionId: number | undefined;
+    // The own slot was selected after the player locked; later picks leave it.
+    let ownSlotSelected = false;
 
     const updateChampSelectSession = (
         session: LolChampSelectChampSelectSession,
@@ -282,21 +285,34 @@ export const createLolClientContext = () => {
             ) {
                 // All bans are placed, move from banning to picking
                 selectNextPick("ally", { resetFilters: false });
-            } else if (nextPick && draftChanged) {
-                // Set next pick if draft has changed
-                const nextPickTeamSelection = nextPick.isAllyAction
-                    ? session.myTeam
-                    : session.theirTeam;
-                const index = nextPickTeamSelection.findIndex(
-                    (s) => s.cellId === nextPick.actorCellId,
-                );
-
-                // Only update next pick if ally
-                // Irritating to have it update when opponent picks
-                if (nextPick.isAllyAction) {
-                    select(nextPick.isAllyAction ? "ally" : "opponent", index, {
-                        resetFilters: false,
-                    });
+            } else {
+                // Only the next ally pick is followed: following opponent
+                // picks is irritating. Once the player has locked, their own
+                // slot stays selected while allies keep picking.
+                const nextAllyPickIndex = nextPick?.isAllyAction
+                    ? session.myTeam.findIndex(
+                          (s) => s.cellId === nextPick.actorCellId,
+                      )
+                    : -1;
+                const ownLocked = session.actions
+                    .flat()
+                    .some(
+                        (a) =>
+                            a.type === "pick" &&
+                            a.completed &&
+                            a.actorCellId === session.localPlayerCellId,
+                    );
+                const index = champSelectPickSelection({
+                    ownIndex: localIndex < 0 ? undefined : localIndex,
+                    ownLocked,
+                    ownSlotSelected,
+                    draftChanged,
+                    nextAllyPickIndex:
+                        nextAllyPickIndex < 0 ? undefined : nextAllyPickIndex,
+                });
+                if (index !== undefined) {
+                    if (ownLocked) ownSlotSelected = true;
+                    select("ally", index, { resetFilters: false });
                 }
             }
 
@@ -399,6 +415,7 @@ export const createLolClientContext = () => {
                             // checkImportFavourites();
                             resetAll();
                             lastSelectedBanActionId = undefined;
+                            ownSlotSelected = false;
                         }
 
                         updateChampSelectSession(
