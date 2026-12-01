@@ -1,9 +1,8 @@
 import { Component, For, Show } from "solid-js";
-import { Panel, PanelHeader } from "../../common/Panel";
+import { BuildPanel, useShareFormat } from "./BuildPanel";
+import { WinrateText } from "../analysis/analysisFormat";
 import { HorizontalEntityStats } from "./EntityStats";
 import { useBuild } from "../../../contexts/BuildContext";
-import { ratingToWinrate } from "@draftgap/core/src/rating/ratings";
-import { getRatingClass, formatPercentage } from "../../../utils/rating";
 import { useDataset } from "../../../contexts/DatasetContext";
 import { useI18n } from "../../../contexts/I18nContext";
 
@@ -12,8 +11,7 @@ export const StarterItemStats: Component = () => {
     const { t } = useI18n();
 
     return (
-        <Panel>
-            <PanelHeader>{t("build.startingItems")}</PanelHeader>
+        <BuildPanel title={t("build.startingItems")}>
             <HorizontalEntityStats
                 data={Object.keys(
                     buildAnalysisResult()!.items.startingSets,
@@ -32,12 +30,13 @@ export const StarterItemStats: Component = () => {
             >
                 {([id]) => <StarterItem setId={id} />}
             </HorizontalEntityStats>
-        </Panel>
+        </BuildPanel>
     );
 };
 
 const StarterItem: Component<{ setId: string }> = (props) => {
     const { dataset } = useDataset();
+    const share = useShareFormat();
     const { partialBuildDataset, buildAnalysisResult, setSelectedEntity } =
         useBuild();
 
@@ -63,7 +62,7 @@ const StarterItem: Component<{ setId: string }> = (props) => {
 
     return (
         <button
-            class="flex flex-col shrink-0 gap-1 text-sm items-center justify-between"
+            class="flex flex-col shrink-0 gap-1 text-[13px] items-center justify-between"
             classList={{
                 "opacity-20":
                     data().games / partialBuildDataset()!.games < 0.01,
@@ -90,11 +89,11 @@ const StarterItem: Component<{ setId: string }> = (props) => {
                                 src={`https://ddragon.leagueoflegends.com/cdn/${
                                     dataset()!.version
                                 }/img/item/${id}.png`}
-                                class="w-12 h-12 rounded-sm"
+                                class="size-12 rounded-sm"
                             />
 
                             <Show when={number > 1}>
-                                <div class="absolute text-sm -bottom-1 -right-1 leading-none p-1 rounded-full bg-neutral-700 w-[22px]">
+                                <div class="absolute text-[11px] -bottom-1 -right-1 leading-none p-1 rounded-full bg-pg-s3 text-pg-tx w-[22px]">
                                     {number}
                                 </div>
                             </Show>
@@ -103,13 +102,9 @@ const StarterItem: Component<{ setId: string }> = (props) => {
                 </For>
             </div>
             <div>
-                <div class={`${getRatingClass(result().totalRating)}`}>
-                    {formatPercentage(ratingToWinrate(result().totalRating))}
-                </div>
-                <div class={"text-neutral-500"}>
-                    {formatPercentage(
-                        data().games / partialBuildDataset()!.games,
-                    )}
+                <WinrateText rating={result().totalRating} />
+                <div class="text-pg-mu">
+                    {share(data().games / partialBuildDataset()!.games)}
                 </div>
             </div>
         </button>

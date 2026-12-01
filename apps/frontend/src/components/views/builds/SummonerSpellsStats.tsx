@@ -1,18 +1,16 @@
 import { Component } from "solid-js";
-import { Panel, PanelHeader } from "../../common/Panel";
+import { BuildPanel, useShareFormat } from "./BuildPanel";
+import { WinrateText } from "../analysis/analysisFormat";
 import { HorizontalEntityStats } from "./EntityStats";
 import { useBuild } from "../../../contexts/BuildContext";
-import { ratingToWinrate } from "@draftgap/core/src/rating/ratings";
 import { useDataset } from "../../../contexts/DatasetContext";
 import { useI18n } from "../../../contexts/I18nContext";
-import { getRatingClass, formatPercentage } from "../../../utils/rating";
 
 export const SummonerSpellsStats: Component = () => {
     const { buildAnalysisResult, partialBuildDataset } = useBuild();
     const { t } = useI18n();
     return (
-        <Panel>
-            <PanelHeader>{t("build.summonerSpells")}</PanelHeader>
+        <BuildPanel title={t("build.summonerSpells")}>
             <HorizontalEntityStats
                 data={Object.keys(buildAnalysisResult()!.summonerSpells).filter(
                     (id) =>
@@ -29,12 +27,13 @@ export const SummonerSpellsStats: Component = () => {
             >
                 {([id]) => <SummonerSpells setId={id} />}
             </HorizontalEntityStats>
-        </Panel>
+        </BuildPanel>
     );
 };
 
 const SummonerSpells: Component<{ setId: string }> = (props) => {
     const { dataset } = useDataset();
+    const share = useShareFormat();
     const { partialBuildDataset, buildAnalysisResult, setSelectedEntity } =
         useBuild();
 
@@ -54,7 +53,7 @@ const SummonerSpells: Component<{ setId: string }> = (props) => {
 
     return (
         <button
-            class="flex flex-col shrink-0 gap-1 text-sm items-center justify-between"
+            class="flex flex-col shrink-0 gap-1 text-[13px] items-center justify-between"
             classList={{
                 "opacity-20":
                     data().games / partialBuildDataset()!.games < 0.01,
@@ -73,7 +72,7 @@ const SummonerSpells: Component<{ setId: string }> = (props) => {
                     }/img/spell/${
                         dataset()!.summonerSpellData[spells()[0]].id
                     }.png`}
-                    class="w-12 h-12 rounded-sm"
+                    class="size-12 rounded-sm"
                 />
                 <img
                     src={`https://ddragon.leagueoflegends.com/cdn/${
@@ -81,17 +80,13 @@ const SummonerSpells: Component<{ setId: string }> = (props) => {
                     }/img/spell/${
                         dataset()!.summonerSpellData[spells()[1]].id
                     }.png`}
-                    class="w-12 h-12 rounded-sm"
+                    class="size-12 rounded-sm"
                 />
             </div>
             <div>
-                <div class={`${getRatingClass(result().totalRating)}`}>
-                    {formatPercentage(ratingToWinrate(result().totalRating))}
-                </div>
-                <div class={"text-neutral-500"}>
-                    {formatPercentage(
-                        data().games / partialBuildDataset()!.games,
-                    )}
+                <WinrateText rating={result().totalRating} />
+                <div class="text-pg-mu">
+                    {share(data().games / partialBuildDataset()!.games)}
                 </div>
             </div>
         </button>

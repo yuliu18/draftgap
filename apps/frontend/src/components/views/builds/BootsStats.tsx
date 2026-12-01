@@ -1,8 +1,7 @@
 import { Component } from "solid-js";
 import { useBuild } from "../../../contexts/BuildContext";
-import { Panel, PanelHeader } from "../../common/Panel";
-import { formatPercentage, getRatingClass } from "../../../utils/rating";
-import { ratingToWinrate } from "@draftgap/core/src/rating/ratings";
+import { BuildPanel, useShareFormat } from "./BuildPanel";
+import { WinrateText } from "../analysis/analysisFormat";
 import { HorizontalEntityStats } from "./EntityStats";
 import { useDataset } from "../../../contexts/DatasetContext";
 import { useI18n } from "../../../contexts/I18nContext";
@@ -12,8 +11,7 @@ export const BootsStats: Component = () => {
     const { t } = useI18n();
 
     return (
-        <Panel>
-            <PanelHeader>{t("build.boots")}</PanelHeader>
+        <BuildPanel title={t("build.boots")}>
             <HorizontalEntityStats
                 data={Object.keys(buildAnalysisResult()!.items.boots).filter(
                     (id) =>
@@ -28,12 +26,13 @@ export const BootsStats: Component = () => {
             >
                 {([id]) => <Boot itemId={parseInt(id)} />}
             </HorizontalEntityStats>
-        </Panel>
+        </BuildPanel>
     );
 };
 
 const Boot: Component<{ itemId: number }> = (props) => {
     const { dataset } = useDataset();
+    const share = useShareFormat();
     const { partialBuildDataset, buildAnalysisResult, setSelectedEntity } =
         useBuild();
 
@@ -42,7 +41,7 @@ const Boot: Component<{ itemId: number }> = (props) => {
 
     return (
         <button
-            class="flex flex-col gap-1 text-sm items-center"
+            class="flex flex-col gap-1 text-[13px] items-center"
             classList={{
                 "opacity-20":
                     data().games / partialBuildDataset()!.games < 0.01,
@@ -59,16 +58,12 @@ const Boot: Component<{ itemId: number }> = (props) => {
                 src={`https://ddragon.leagueoflegends.com/cdn/${
                     dataset()!.version
                 }/img/item/${props.itemId}.png`}
-                class="w-12 h-12 rounded-sm"
+                class="size-12 rounded-sm"
             />
             <div>
-                <div class={`${getRatingClass(result().totalRating)}`}>
-                    {formatPercentage(ratingToWinrate(result().totalRating))}
-                </div>
-                <div class={"text-neutral-500"}>
-                    {formatPercentage(
-                        data().games / partialBuildDataset()!.games,
-                    )}
+                <WinrateText rating={result().totalRating} />
+                <div class="text-pg-mu">
+                    {share(data().games / partialBuildDataset()!.games)}
                 </div>
             </div>
         </button>

@@ -67,11 +67,11 @@ export const HorizontalEntityStats = <T,>(props: Props<T>) => {
     const { t } = useI18n();
 
     return (
-        <div class="flex gap-4 p-3 bg-[#141414] rounded-md items-end h-full">
-            <div class="flex flex-col text-sm -mr-3 shrink-0">
+        <div class="flex h-full items-end gap-4">
+            <div class="flex shrink-0 flex-col text-[11px] text-pg-dim">
                 <button
                     onClick={() => onSortClick("rating")}
-                    class="text-left uppercase"
+                    class="text-left hover:text-pg-tx"
                 >
                     {t("build.winrate")}
                     <Switch fallback={<span class="opacity-0"> ◀</span>}>
@@ -81,7 +81,7 @@ export const HorizontalEntityStats = <T,>(props: Props<T>) => {
                 </button>
                 <button
                     onClick={() => onSortClick("pickrate")}
-                    class="text-left uppercase"
+                    class="text-left hover:text-pg-tx"
                 >
                     {t("build.pickrate")}
                     <Switch fallback={<span class="opacity-0"> ◀</span>}>
@@ -96,7 +96,7 @@ export const HorizontalEntityStats = <T,>(props: Props<T>) => {
                     </Switch>
                 </button>
             </div>
-            <div class="flex gap-4 overflow-x-auto w-full">
+            <div class="flex w-full gap-4 overflow-x-auto">
                 <For
                     each={data().map(
                         (d) =>
@@ -115,14 +115,14 @@ export const VerticalEntityStats = <T,>(props: Props<T>) => {
     const { t } = useI18n();
 
     return (
-        <table class="bg-[#141414] rounded-md">
-            <thead class="text-sm">
+        <table class="border-collapse text-[13px] tabular-nums [&_tbody_tr]:cursor-pointer [&_tbody_tr]:border-t [&_tbody_tr]:border-pg-ln [&_tbody_tr:hover]:bg-pg-s2">
+            <thead class="text-[11px] font-medium text-pg-dim">
                 <tr>
                     <th />
-                    <th class="text-left uppercase pt-3 font-normal">
+                    <th class="pb-2 pr-3 text-left font-medium">
                         <button
                             onClick={() => onSortClick("rating")}
-                            class="text-left uppercase"
+                            class="text-left hover:text-pg-tx"
                         >
                             <Switch
                                 fallback={<span class="opacity-0"> ▲</span>}
@@ -139,10 +139,10 @@ export const VerticalEntityStats = <T,>(props: Props<T>) => {
                             {t("build.winrate")}
                         </button>
                     </th>
-                    <th class="text-left uppercase pr-3 pt-3 font-normal">
+                    <th class="pb-2 text-left font-medium">
                         <button
                             onClick={() => onSortClick("pickrate")}
-                            class="text-left uppercase"
+                            class="text-left hover:text-pg-tx"
                         >
                             <Switch
                                 fallback={<span class="opacity-0"> ▲</span>}

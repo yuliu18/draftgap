@@ -1,11 +1,10 @@
 import { Component, For, JSX, Show, createMemo } from "solid-js";
-import { Panel, PanelHeader } from "../../common/Panel";
+import { BuildPanel, useShareFormat } from "./BuildPanel";
+import { WinrateText } from "../analysis/analysisFormat";
 import {
     RuneData,
     StatShardData,
 } from "@draftgap/core/src/models/dataset/RuneData";
-import { formatPercentage, getRatingClass } from "../../../utils/rating";
-import { ratingToWinrate } from "@draftgap/core/src/rating/ratings";
 import { useBuild } from "../../../contexts/BuildContext";
 import { useDataset } from "../../../contexts/DatasetContext";
 import { useI18n } from "../../../contexts/I18nContext";
@@ -21,8 +20,7 @@ export const RuneTable: Component = () => {
         Object.keys(dataset()!.runePathData).map((str) => parseInt(str));
 
     return (
-        <Panel>
-            <PanelHeader>{t("build.runes")}</PanelHeader>
+        <BuildPanel title={t("build.runes")}>
             <div class="flex gap-4 justify-between flex-wrap max-w-7xl">
                 <For each={paths()}>
                     {(pathId) => (
@@ -34,7 +32,7 @@ export const RuneTable: Component = () => {
                 </For>
                 <ShardTable />
             </div>
-        </Panel>
+        </BuildPanel>
     );
 };
 
@@ -83,14 +81,14 @@ export const PathTable: Component<PathTableProps> = (props) => {
     return (
         <div>
             <Show when={props.type === "primary"}>
-                <h3 class="uppercase mb-2 min-w-[184px] relative">
+                <h3 class="relative mb-2 min-w-[184px] text-xs font-semibold text-pg-mu">
                     {runePathName(
                         dataset()!.runePathData[props.pathId],
                         config,
                     )}
                 </h3>
             </Show>
-            <div class="bg-[#141414] p-2 rounded-md flex flex-col gap-2 relative">
+            <div class="bg-pg-s2 p-2 rounded-md flex flex-col gap-2 relative">
                 <Show when={props.type === "primary"}>
                     <div class="flex gap-2 justify-between mb-2 min-w-[184px]">
                         <For each={runesBySlot().get(0)}>
@@ -161,8 +159,10 @@ export const ShardTable: Component = () => {
 
     return (
         <div>
-            <h3 class="uppercase mb-2 min-w-[184px]">{t("build.shards")}</h3>
-            <div class="bg-[#141414] p-2 rounded-md flex flex-col gap-2 relative">
+            <h3 class="mb-2 min-w-[184px] text-xs font-semibold text-pg-mu">
+                {t("build.shards")}
+            </h3>
+            <div class="bg-pg-s2 p-2 rounded-md flex flex-col gap-2 relative">
                 <For
                     each={
                         [
@@ -234,6 +234,7 @@ export const Rune: Component<RuneProps> = (props) => {
     const { dataset } = useDataset();
     const { config } = useUser();
     const { setSelectedEntity } = useBuild();
+    const share = useShareFormat();
 
     const isRune = () => props.type.startsWith("shard-") === false;
     const rune = () => dataset()!.runeData[props.runeId];
@@ -286,11 +287,9 @@ export const Rune: Component<RuneProps> = (props) => {
                 when={props.pro}
                 fallback={
                     <>
-                        <span class={getRatingClass(props.rating)}>
-                            {formatPercentage(ratingToWinrate(props.rating))}
-                        </span>
-                        <span class="text-neutral-500">
-                            {formatPercentage(props.games / props.totalGames)}
+                        <WinrateText rating={props.rating} />
+                        <span class="text-pg-mu tabular-nums">
+                            {share(props.games / props.totalGames)}
                         </span>
                     </>
                 }

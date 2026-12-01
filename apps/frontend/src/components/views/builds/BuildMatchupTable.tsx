@@ -17,7 +17,7 @@ import { BuildEntityCell } from "../../common/BuildEntityCell";
 import { createSignal } from "solid-js";
 import { RoleCell } from "../../common/RoleCell";
 import ChampionCell from "../../common/ChampionCell";
-import { RatingText } from "../../common/RatingText";
+import { WinrateText } from "../analysis/analysisFormat";
 import { formatPercentage } from "../../../utils/rating";
 import { useDataset } from "../../../contexts/DatasetContext";
 import { Dialog } from "../../common/Dialog";
@@ -43,10 +43,10 @@ export const BuildMatchupTable = (
 
     const title = () =>
         ({
-            rune: "Rune",
-            item: "Item",
-            summonerSpells: "Spells",
-            skills: "Skills",
+            rune: t("build.card.rune"),
+            item: t("build.card.item"),
+            summonerSpells: t("build.card.summonerSpell"),
+            skills: t("build.card.skills"),
         })[selectedEntity()!.type];
 
     const data = () => {
@@ -152,9 +152,7 @@ export const BuildMatchupTable = (
             },
         },
         {
-            header: () => (
-                <div class="text-center w-full uppercase">{t("col.vs")}</div>
-            ),
+            header: () => <div class="w-full text-center">{t("col.vs")}</div>,
             id: "seperator",
             cell: () => <div class="w-20" />,
             meta: {
@@ -192,7 +190,7 @@ export const BuildMatchupTable = (
             id: "rating",
             accessorFn: (result) => result.rating,
             cell: (info) => (
-                <RatingText
+                <WinrateText
                     rating={info.getValue<number>()}
                     games={info.row.original.games}
                 />

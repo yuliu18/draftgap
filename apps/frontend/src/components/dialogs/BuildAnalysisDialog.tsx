@@ -166,14 +166,13 @@ export function BuildAnalysisDialog() {
     };
 
     return (
-        <DialogContent class="pro-build-details max-w-3xl border-pg-ln bg-pg-s1 font-pro text-[13px] text-pg-tx">
-            <div class="h-24 bg-pg-s2 -m-6 mb-0" />
-            <div class="flex gap-4 -mt-[62px] items-center">
+        <DialogContent class="max-w-3xl border-pg-ln bg-pg-s1 p-5 font-pro text-[13px] text-pg-tx">
+            <div class="flex items-center gap-3 pr-8">
                 <Show when={imageSrc()}>
-                    <div class="rounded-full border-primary border-8 bg-primary shrink-0 relative">
+                    <div class="relative size-10 shrink-0 overflow-hidden rounded-md border border-pg-ln2 bg-pg-s2">
                         <img
                             src={imageSrc()!}
-                            class="rounded-full w-20 h-20"
+                            class="size-full"
                             alt={title()}
                             style={{
                                 "image-rendering": (() => {
@@ -194,7 +193,7 @@ export function BuildAnalysisDialog() {
                         <Show when={imageSrc2()}>
                             <img
                                 src={imageSrc2()}
-                                class="rounded-full w-20 h-20 absolute top-0 left-0"
+                                class="absolute left-0 top-0 size-full"
                                 alt={title()}
                                 style={{
                                     "image-rendering": (() => {
@@ -217,16 +216,16 @@ export function BuildAnalysisDialog() {
                     </div>
                 </Show>
                 <div class="flex flex-col justify-center w-full min-w-0">
-                    <DialogTitle class="mb-1 truncate">{title()}</DialogTitle>
-                    <span class="text-xl text-neutral-300 uppercase mb-[16px]">
-                        {subTitle()}
-                    </span>
+                    <DialogTitle class="truncate text-base font-semibold normal-case leading-5 text-pg-tx">
+                        {title()}
+                    </DialogTitle>
+                    <span class="text-xs text-pg-mu">{subTitle()}</span>
                 </div>
             </div>
             <BuildSummaryCards />
-            <div class="w-full overflow-x-hidden -m-2 p-2">
+            <div class="w-full overflow-x-hidden">
                 <h3
-                    class="text-3xl uppercase ml-4"
+                    class="text-xs font-semibold text-pg-mu"
                     // @ts-ignore
                     use:tooltip={{
                         content: (
@@ -237,7 +236,7 @@ export function BuildAnalysisDialog() {
                     {t("analysis.matchups")}
                 </h3>
                 <p
-                    class="text-neutral-500 uppercase mb-1 ml-4"
+                    class="mb-2 text-[11px] text-pg-dim"
                     // @ts-ignore
                     use:tooltip={{
                         content: <>{t("analysis.matchups.normalized.tip")}</>,
@@ -245,7 +244,7 @@ export function BuildAnalysisDialog() {
                 >
                     {t("analysis.matchups.normalized")}
                 </p>
-                <BuildMatchupTable class="ring-1 ring-white/10" />
+                <BuildMatchupTable class="rounded-lg border border-pg-ln" />
             </div>
         </DialogContent>
     );

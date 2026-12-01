@@ -1,16 +1,16 @@
 import { SkillOrder } from "@draftgap/core/src/models/build/BuildDataset";
 import { useBuild } from "../../../contexts/BuildContext";
-import { Panel, PanelHeader } from "../../common/Panel";
+import { BuildPanel, useShareFormat } from "./BuildPanel";
+import { WinrateText } from "../analysis/analysisFormat";
 import { VerticalEntityStats } from "./EntityStats";
 import { For, Show } from "solid-js";
 import { Icon } from "solid-heroicons";
 import { chevronRight } from "solid-heroicons/solid";
-import { formatPercentage, getRatingClass } from "../../../utils/rating";
-import { ratingToWinrate } from "@draftgap/core/src/rating/ratings";
 import { useI18n } from "../../../contexts/I18nContext";
 
 export function SkillStats() {
     const { t } = useI18n();
+    const share = useShareFormat();
     const { buildAnalysisResult, partialBuildDataset, setSelectedEntity } =
         useBuild();
 
@@ -27,8 +27,7 @@ export function SkillStats() {
 
     return (
         <div class="flex gap-4">
-            <Panel>
-                <PanelHeader>{t("build.skillPriority")}</PanelHeader>
+            <BuildPanel title={t("build.skillPriority")} class="shrink-0">
                 <VerticalEntityStats
                     data={(
                         Object.keys(
@@ -57,55 +56,56 @@ export function SkillStats() {
                                 })
                             }
                         >
-                            <td class="py-3 pl-3 text-3xl flex gap-1 items-center">
-                                <For
-                                    each={id
-                                        .split("")
-                                        .map(
-                                            (ability, i) =>
-                                                [ability, i] as const,
+                            <td class="px-2 py-2 text-xl font-semibold text-pg-tx">
+                                <div class="flex items-center gap-1">
+                                    <For
+                                        each={id
+                                            .split("")
+                                            .map(
+                                                (ability, i) =>
+                                                    [ability, i] as const,
+                                            )}
+                                    >
+                                        {([ability, i]) => (
+                                            <>
+                                                <span>{ability}</span>
+                                                <Show when={i < 2}>
+                                                    <Icon
+                                                        path={chevronRight}
+                                                        class="size-4 text-pg-dim"
+                                                        stroke-width={1}
+                                                        stroke="currentColor"
+                                                    />
+                                                </Show>
+                                            </>
                                         )}
-                                >
-                                    {([ability, i]) => (
-                                        <>
-                                            <span>{ability}</span>
-                                            <Show when={i < 2}>
-                                                <Icon
-                                                    path={chevronRight}
-                                                    class="w-5 h-5"
-                                                    stroke-width={1}
-                                                    stroke="currentColor"
-                                                />
-                                            </Show>
-                                        </>
-                                    )}
-                                </For>
+                                    </For>
+                                </div>
                             </td>
-                            <td class={`${getRatingClass(rating)} text-right`}>
-                                {formatPercentage(ratingToWinrate(rating))}
+                            <td class="px-2 text-right">
+                                <WinrateText rating={rating} />
                             </td>
-                            <td class={"text-neutral-500 text-right pr-3"}>
-                                {formatPercentage(games / totalOrderGames())}
+                            <td class="px-2 text-right text-pg-mu">
+                                {share(games / totalOrderGames())}
                             </td>
                         </tr>
                     )}
                 </VerticalEntityStats>
-            </Panel>
-            <Panel class="w-full">
-                <PanelHeader>{t("build.skillOrder")}</PanelHeader>
-                <table class="bg-[#141414] rounded-md">
+            </BuildPanel>
+            <BuildPanel title={t("build.skillOrder")} class="min-w-0 flex-1">
+                <table class="border-collapse text-[13px] tabular-nums">
                     <thead>
                         <tr>
-                            <th class="text-center uppercase pt-3 pr-1.5 pl-3 font-normal">
+                            <th class="pb-2 pr-1.5 text-center text-[11px] font-medium text-pg-dim">
                                 {t("build.level")}
                             </th>
-                            <th class="text-center uppercase pt-3 px-1.5 font-normal">
+                            <th class="px-1.5 pb-2 text-center text-[11px] font-medium text-pg-dim">
                                 Q
                             </th>
-                            <th class="text-center uppercase pt-3 px-1.5 font-normal">
+                            <th class="px-1.5 pb-2 text-center text-[11px] font-medium text-pg-dim">
                                 W
                             </th>
-                            <th class="text-center uppercase pt-3 pl-1.5 pr-3 font-normal">
+                            <th class="pb-2 pl-1.5 text-center text-[11px] font-medium text-pg-dim">
                                 E
                             </th>
                         </tr>
@@ -118,17 +118,14 @@ export function SkillStats() {
                         >
                             {([data, i]) => (
                                 <tr>
-                                    <td class="text-center text-xl pl-3 pr-1.5 py-[0.6rem]">
+                                    <td class="border-t border-pg-ln py-2 pr-1.5 text-center text-pg-tx">
                                         {i + 1}
                                     </td>
                                     <For each={["Q", "W", "E"] as const}>
                                         {(skill) => (
                                             <td
                                                 class={
-                                                    "text-center p-1.5 " +
-                                                    (skill === "E"
-                                                        ? "pr-3"
-                                                        : "")
+                                                    "cursor-pointer border-t border-pg-ln p-1.5 text-center hover:bg-pg-s2"
                                                 }
                                                 onClick={() =>
                                                     setSelectedEntity({
@@ -140,14 +137,8 @@ export function SkillStats() {
                                                 }
                                             >
                                                 <div class="flex flex-col gap-1 items-center">
-                                                    <span
-                                                        class={`${getRatingClass(
-                                                            buildAnalysisResult()!
-                                                                .skills.levels[
-                                                                i
-                                                            ][skill]
-                                                                .totalRating,
-                                                        )} text-right ${
+                                                    <WinrateText
+                                                        class={
                                                             data[skill].games /
                                                                 totalGamesByLevel()[
                                                                     i
@@ -155,24 +146,16 @@ export function SkillStats() {
                                                             0.05
                                                                 ? ""
                                                                 : "opacity-20"
-                                                        }`}
-                                                    >
-                                                        {formatPercentage(
-                                                            ratingToWinrate(
-                                                                buildAnalysisResult()!
-                                                                    .skills
-                                                                    .levels[i][
-                                                                    skill
-                                                                ].totalRating,
-                                                            ),
-                                                        )}
-                                                    </span>
-                                                    <span
-                                                        class={
-                                                            "text-neutral-500 text-right"
                                                         }
-                                                    >
-                                                        {formatPercentage(
+                                                        rating={
+                                                            buildAnalysisResult()!
+                                                                .skills.levels[
+                                                                i
+                                                            ][skill].totalRating
+                                                        }
+                                                    />
+                                                    <span class="text-right text-pg-mu">
+                                                        {share(
                                                             data[skill].games /
                                                                 totalGamesByLevel()[
                                                                     i
@@ -188,7 +171,7 @@ export function SkillStats() {
                         </For>
                     </tbody>
                 </table>
-            </Panel>
+            </BuildPanel>
         </div>
     );
 }

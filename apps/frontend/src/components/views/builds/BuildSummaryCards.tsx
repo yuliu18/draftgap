@@ -1,11 +1,7 @@
 import { Component, JSX } from "solid-js";
 import { useBuild } from "../../../contexts/BuildContext";
-import { SummaryCard } from "../analysis/SummaryCards";
-import {
-    arrowsRightLeft,
-    presentationChartLine,
-    user,
-} from "solid-heroicons/solid";
+import { StatRow } from "./StatRow";
+import { WinrateText } from "../analysis/analysisFormat";
 import { useI18n } from "../../../contexts/I18nContext";
 import { useUser } from "../../../contexts/UserContext";
 import {
@@ -164,34 +160,25 @@ export const BuildSummaryCards: Component<
     };
 
     return (
-        <div
-            {...props}
-            class={cn(
-                "grid overflow-hidden rounded-lg bg-primary grid-cols-2 sm:grid-cols-3",
-                props.class,
-            )}
-        >
-            <SummaryCard
-                class="py-2!"
-                icon={user}
-                title={title()}
-                rating={baseRating()}
-                tooltip={<>{t("build.card.base.tip", { name: name() })}</>}
-            />
-            <SummaryCard
-                class="py-2!"
-                icon={arrowsRightLeft}
-                title={t("card.matchups")}
-                rating={matchupRating()}
-                tooltip={<>{t("build.card.matchups.tip", { name: name() })}</>}
-            />
-            <SummaryCard
-                class="py-2!"
-                icon={presentationChartLine}
-                title={t("card.total")}
-                rating={totalRating()}
-                tooltip={<>{t("build.card.total.tip", { name: name() })}</>}
-            />
-        </div>
+        <StatRow
+            class={cn(props.class)}
+            stats={[
+                {
+                    label: title(),
+                    value: <WinrateText rating={baseRating()} />,
+                    tip: <>{t("build.card.base.tip", { name: name() })}</>,
+                },
+                {
+                    label: t("card.matchups"),
+                    value: <WinrateText rating={matchupRating()} />,
+                    tip: <>{t("build.card.matchups.tip", { name: name() })}</>,
+                },
+                {
+                    label: t("card.total"),
+                    value: <WinrateText rating={totalRating()} />,
+                    tip: <>{t("build.card.total.tip", { name: name() })}</>,
+                },
+            ]}
+        />
     );
 };
