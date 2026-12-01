@@ -4,6 +4,7 @@ import { useDraftView } from "../../contexts/DraftViewContext";
 import { useDataset } from "../../contexts/DatasetContext";
 import { useI18n } from "../../contexts/I18nContext";
 import { formatPatch } from "../../utils/strings";
+import { useMedia } from "../../hooks/useMedia";
 import { cn } from "../../utils/style";
 import { Dialog, DialogTrigger } from "../common/Dialog";
 import { ProButton } from "../common/Pro";
@@ -31,6 +32,7 @@ export function TopBar() {
     const { t, dateLocale } = useI18n();
     const { currentDraftView, setCurrentDraftView } = useDraftView();
     const { dataset } = useDataset();
+    const { isMac } = useMedia();
 
     const [showSettings, setShowSettings] = createSignal(false);
     const [showFAQ, setShowFAQ] = createSignal(false);
@@ -45,7 +47,13 @@ export function TopBar() {
             : "";
 
     return (
-        <header class="flex h-12 shrink-0 items-center gap-6 border-b border-pg-ln bg-pg-s1 px-4">
+        <header
+            data-tauri-drag-region="deep"
+            class={cn(
+                "flex h-12 shrink-0 items-center gap-6 border-b border-pg-ln bg-pg-s1 px-4",
+                isMac && "pl-20",
+            )}
+        >
             <Dialog open={showFAQ()} onOpenChange={setShowFAQ}>
                 <FAQDialog />
             </Dialog>
